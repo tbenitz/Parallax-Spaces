@@ -204,6 +204,7 @@ function resize(){
  renderer.setPixelRatio(factor*Math.min(1.35,devicePixelRatio,1720/w,1120/h));
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?59:49;cam.updateProjectionMatrix()
 }
+for(const name of ['click','keydown','keyup','pointermove','change','wheel','resize','visibilitychange'])window.addEventListener(name,redraw,true);
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{last=0;held.clear()});
 let shaderError=false;
@@ -214,13 +215,13 @@ renderer.debug.onShaderError=(gl,pr,vs,fs)=>{
 function render(ms){
  if(document.hidden){requestAnimationFrame(render);return}
  const seconds=last?(ms-last)/1000:1/60;
- last=ms;tick++;let dt=Math.min(.115,seconds);
+ last=ms;if(!settings.playing&&!dirty&&!drag&&!held.size&&!joy[0]&&!joy[1]){requestAnimationFrame(render);return}tick++;let dt=Math.min(.115,seconds);
  if(settings.playing)clock2+=dt;
  if(document.querySelector('dialog[open]'))dt=0;
  updateCamera(dt);
  architecture.glassTower.uniforms.cityTime.value=clock2;
  Life.update();StreetLife.update();
- renderer.render(world,cam);
+ renderer.render(world,cam);dirty=false;
  if(!ready&&!shaderError){ready=true;$('loading').hidden=true}
  if(tick%4===1)map($('mini'),false);
  frames++;
@@ -229,7 +230,7 @@ function render(ms){
    if(!$('perf').hidden)$('perf').textContent=Math.round(fps)+' fps · '+places[focusId].display+' · '+renderer.info.render.calls+' draws';
    if(!$('resolution').value||+$('resolution').value===0){
      let s=scale;
-     if(fps<22)scale=Math.max(.46,scale-.14);else if(fps>49)scale=Math.min(1,scale+.04);
+     if(fps<22&&settings.playing)scale=Math.max(.54,scale-.12);else if(fps>49)scale=Math.min(1,scale+.04);
      if(scale!==s)resize()
    }
  }

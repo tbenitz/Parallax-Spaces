@@ -46,7 +46,7 @@ const architecture=(()=>{
  c+=vec3(.45,.19,.09)*pow(sheen,.4)*pow(tex.r*1.36,2.)*exp(-.34*pow(w-4.,2.)-.012*pow(l-10.,2.));
  gl_FragColor=vec4(mix(c,vec3(.395,.39,.5),1.-exp(-.00004*dot(cameraPosition-loc,cameraPosition-loc))),1.);}`.replaceAll('pow(w-5.,2.)','(w-5.)*(w-5.)').replaceAll('pow(w-4.,2.)','(w-4.)*(w-4.)').replaceAll('pow(l-10.,2.)','(l-10.)*(l-10.)')
  });
- const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;
+ const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
  const glassTower=new T.ShaderMaterial({
   uniforms:{tiles:{value:picture('art/index.webp',false)},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
@@ -60,7 +60,7 @@ const architecture=(()=>{
   fragmentShader:`uniform sampler2D tiles,masonry;uniform float cityTime;varying vec2 local;varying vec3 params,ray,wp;
   float hash(vec2 a){return fract(sin(dot(a,vec2(37.589,83.13)))*9173.14);}
   void main(){
-   vec2 cell=floor(local);vec2 f=fract(local)-.5;float seed=params.z;
+   vec2 cell=floor(local);vec2 f=fract(local)-.5;float seed=floor(params.z*100.+.5)*.01;
    float v=hash(cell+seed);float style=fract(seed*.631);float h=fract(seed*.35);
    vec2 size=vec2(.33+.115*style,.347+.08*style);
    vec2 q=f/size;float dist=length(ray);
@@ -82,10 +82,10 @@ const architecture=(()=>{
     float k=floor(50.*hash(cell+seed*3.76));
     if(t<1.)hit=(side.x<side.y)?vec2(fract(.001+t*.98),hit.y):vec2(hit.x,.24+.41*t);
     vec2 uv=(vec2(mod(k,7.),9.-floor(k/7.))+.015+.97*hit)/vec2(7.,10.);
-    vec3 room=texture2D(tiles,uv).rgb;
+    vec3 room=textureLod(tiles,uv,clamp(log2(dist*.016),0.,4.)).rgb;
     if(t<1.)room=mix(room*.26,vec3(.42,.29,.16),.64)*(.65+.55*t);
     if(v<.27&&v>.12&&q.y>1.-4.*v)room=vec3(.59,.49,.4)*(.82+.12*sin(f.y*138.));
-    float bright=step(.297,v);
+    float bright=step(.403,v);
     if(v>.955)room+=vec3(.06,.12,.16)*(.67+.33*sin(cityTime*3.+seed));
     vec3 refl=mix(vec3(.085,.103,.165),vec3(.49,.41,.49),smoothstep(-.2,.7,ray.y/dist));
     c=mix(refl*.69,room*vec3(1.32,1.18,1.02),bright*.88+.06);
@@ -158,6 +158,6 @@ const architecture=(()=>{
  }
  const shape=sheet.clone(),all=new T.InstancedMesh(shape,glassTower,facades.length),data=[];
  facades.forEach(([m,x,y,z],i)=>{all.setMatrixAt(i,m);data.push(x,y,z)});
- shape.setAttribute('grid',new T.InstancedBufferAttribute(new Float32Array(data),3));world.add(all);
+ shape.setAttribute('grid',new T.InstancedBufferAttribute(new Float32Array(data),3));world.add(all);all.renderOrder=4;
  return {glassTower,brick,trim,plaza}
 })();

@@ -214,3 +214,4 @@ addEventListener('message',e=>{
   state.dirty=true;
 });
 populate();resize();select(clamp(parseInt(params.get('scene'),10)||1,1,70)-1,true);requestAnimationFrame(animate);
+$('goCity').onclick=()=>location.href='city.html?scene='+(state.id+1);

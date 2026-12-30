@@ -119,7 +119,7 @@ function pump(){
    .then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
     const t=new THREE.Texture(img);
     t.generateMipmaps=t.flipY=false;t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;
-    q.tex=t
+    q.tex=t;redraw()
    }).catch(e=>{console.warn(e);q.failed=true}).finally(()=>{pending--;pump()})
  }
 }
@@ -129,7 +129,7 @@ function fetchField(id,tick){
  a.touch=tick;return a.tex
 }
 function trim(tick){
- for(let [id,a] of cache)if(a.tex&&a.touch+45<tick){
+ for(let [id,a] of cache)if(a.tex&&a.touch+16<tick){
    a.tex.dispose();a.tex.image.close();cache.delete(id)
  }
 }

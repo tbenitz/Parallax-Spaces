@@ -7,8 +7,8 @@ world.fog=new T.FogExp2(0x656480,.0056);
 const loader2=new T.TextureLoader(),textures=new Map();
 function picture(url,srgb=true){
  let key=url+' '+srgb;if(textures.has(key))return textures.get(key);
- let t=loader2.load(url);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;textures.set(key,t);return t
+ let t=loader2.load(url,redraw);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;textures.set(key,t);return t
 }
 function drawTexture(w,h,fn){
  let c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
@@ -50,7 +50,7 @@ async function read(k){
  for(let {nv,ni,nt,rgb} of spec.parts){
   const geo=new T.BufferGeometry(),v=new Float32Array(nv*3),n=new Float32Array(nv*3),u=new Float32Array(nv*2);
   for(let i=0;i<nv;i++,at+=16){
-   for(let j=0;j<3;j++){v[i*3+j]=buf.getInt16(at+2*j,true)/32000;n[i*3+j]=buf.getInt8(at+6+j)/127}
+   for(let j=0;j<3;j++){v[i*3+j]=buf.getInt16(at+2*j,true)/32000;n[i*3+j]=buf.getInt8(at+6+j)*spec.size[j]/127}
    for(let j=0;j<2;j++)u[i*2+j]=buf.getInt16(at+10+j*2,true)/2048
   }
   for(let [name,arr,dim] of [['position',v,3],['normal',n,3],['uv',u,2]])geo.setAttribute(name,new T.BufferAttribute(arr,dim));
@@ -63,7 +63,7 @@ async function read(k){
   const mat=new T.MeshLambertMaterial({color:new T.Color().setRGB(...rgb.map(n=>n/255),T.SRGBColorSpace),map:tex,alphaTest:.42,side:T.DoubleSide});
   parts.push({geo,mat})
  }
- return parts
+ redraw();return parts
 }
 function load(k){
  if(!files.has(k))files.set(k,read(k));return files.get(k)
@@ -100,9 +100,10 @@ const skyDome=new T.Mesh(new T.SphereGeometry(410,32,20),new T.ShaderMaterial({
  float t=smoothstep(.0,.38,abs(d.y));
  c=mix(vec3(1.,.58,.36),vec3(.05,.115,.32),sqrt(t))*.58+c*vec3(.73,.67,.84);
  gl_FragColor=vec4(c,1.);}`}));
-skyDome.renderOrder=-10;world.add(skyDome);
+skyDome.renderOrder=12;world.add(skyDome);
 const places=[],cityBlocks=[],walls=[],settings={people:true,lights:true,playing:true,detail:'auto',act:'mix',speed:1};
-let focusId=0,clock2=0,tick=0;
+let focusId=0,clock2=0,tick=0,dirty=true;
+function redraw(){dirty=true}
 const transformPoint=(o,x,y,z)=>new V3(o.x+Math.cos(o.a)*x+Math.sin(o.a)*z,y,o.z-Math.sin(o.a)*x+Math.cos(o.a)*z);
 function addPlace(id,x,z,a){
  const g=group(world,x,.14,z,a);
@@ -111,16 +112,11 @@ function addPlace(id,x,z,a){
 let shopIndex=0,parkIndex=50;
 for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++){
  const x=i*40,z=j*40,h=(i+3)+7*(j+2);
- // Three rows of five urban blocks separated by open squares.
- const built=Math.abs(i)<=2 && ((i+j)%2===0||j===0||i===0);
- cityBlocks.push({x,z,h,built})
+ cityBlocks.push({x,z,h})
 }
 // Guarantee 15 shop blocks, with room 1 at the centre.
 cityBlocks.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
-for(const [index,b] of cityBlocks.entries()){
- b.built=index===0||b.h%2===1&&index<31;
-}
-const district=cityBlocks.filter(b=>b.built).slice(0,15);
+const district=cityBlocks.filter(b=>b.h%2===1).slice(0,15);
 for(let b of cityBlocks){
  const n=district.indexOf(b);b.built=n>=0;
  if(!b.built){addPlace(parkIndex++,b.x,b.z,0);continue}

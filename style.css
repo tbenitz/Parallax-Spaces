@@ -125,3 +125,5 @@ header{padding:0 3vw;gap:5px}.headtools{gap:0}#share{font-size:0;gap:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .thumb{display:block;background-image:url("art/index.webp")!important;background-size:700% 1000%!important}
 #depth{background:#fff0e6;color:#bd390c}#depth:hover{background:#ffdfc9}@media(max-width:600px){.headtools #depth{font-size:12px;padding:0 5px;gap:3px}.headtools #depth svg{width:16px}header{padding:0 9px}.brand{font-size:16px}.headtools #shuffle{display:none}}@media(max-width:357px){#wall{display:none}}
+#goCity{background:#fc6035;color:#fff}#goCity:hover{background:#c54819}
+@media(max-width:630px){#wall{display:none}.headtools #goCity{font-size:12px;padding:0 7px}.brand{font-size:0}.brand img{width:30px}}

@@ -1,6 +1,7 @@
 'use strict';
 const StreetLife=(()=>{
- const cars=[],trees=group(world),scenery=group(world),lamps=[];
+ const cars=[],scenery=group(world),lamps=[],trees=[];
+ const patch=new T.MeshBasicMaterial({map:soft,color:0xffaf6a,opacity:.34,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
  const hints=picture('city/far.webp');
  for(let p of places)if(p.out){
    let mat=new T.MeshBasicMaterial({map:hints,alphaTest:.39});
@@ -19,16 +20,16 @@ const StreetLife=(()=>{
    cuboid(g,0xffd59c,x,4.97,15.32,.39,.1,.78);
    const q=transformPoint({...b,a},x,5,15.32);
    let dot=new T.Sprite(amber);dot.position.copy(q);dot.scale.set(2.5,2.3,1);world.add(dot);lamps.push(dot);
-   const w=panel(g,new T.MeshBasicMaterial({map:soft,color:0xffaf6a,opacity:.34,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),x,.018,13.81,5,7);
+   const w=panel(g,patch,x,.018,13.81,5,7);
    w.rotation.x=-Math.PI/2;
    if(i%2===1||!b.built){
     let pos=transformPoint({...b,a},-x*.88,.14,12.56);
     shadow(g,-x*.88,12.56,5,4);
-    foliage.push(Models.place(scenery,'fir',pos.x,.14,pos.z,4.5+3.4*rand(i+b.h),b.h+i))
+    let tree=group(scenery,pos.x,.14,pos.z);trees.push(tree);foliage.push(Models.place(tree,'fir',0,0,0,4.5+3.4*rand(i+b.h),b.h+i))
    }
   }
  }
- Promise.all(foliage).then(()=>consolidate(scenery)).catch(console.warn);
+ Promise.all(foliage).then(redraw).catch(console.warn);
  consolidate(staticGroup);
  const vehicleTypes=['cab','suv','truck','red'],heights=[1.55,1.81,1.87,1.19];
  for(let i=0;i<34;i++){
@@ -49,6 +50,7 @@ const StreetLife=(()=>{
    return Math.floor(t/18)*2+clamp((q-axis*9)/4.5)+clamp((q-axis*9-4.5)/4.5)
  }
  function update(){
+  for(let t of trees){let d=t.position.distanceToSquared(cam.position);t.visible=d<2900&&d>3.6}
   for(let dot of lamps)dot.visible=dot.position.distanceToSquared(cam.position)<4900;
   for(let p of places)if(p.out){
    const f=p.far;f.visible=!(p.live.visible||p.panes[0].visible);
@@ -68,7 +70,7 @@ const StreetLife=(()=>{
    const v=dir*((flow+offset)%10*40-188);
    m.position.set(axis?line-dir*2.2:v,0,axis?v:line+dir*2.2);
    m.rotation.y=axis?(dir>0?0:Math.PI):dir*Math.PI/2;
-   m.visible=m.position.distanceToSquared(cam.position)<3900&&settings.playing!==null
+   m.visible=m.position.distanceToSquared(cam.position)<2200
   }
  }
  return {update}

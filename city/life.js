@@ -94,7 +94,7 @@ for(const p of places){
 }
 function requestSet(p){
  if(!p.loading)p.loading=Promise.all(p.items.map(o=>Models.add(p.live,o,p.id))).then(()=>{
-   consolidate(p.live);p.ready=true
+   consolidate(p.live);p.ready=true;redraw()
  }).catch(err=>console.warn('Using captured views',err))
 }
 function layer(p,k,w,h,width,height,y,z){
@@ -115,7 +115,7 @@ function animate(p,t,focused){
  let stamp=t+id*9.76;
  const dt=focused?1/27:1/13;
  let key=act+lights+people;
- if(p.key===key&&t-p.last<dt)return;
+ if(!dirty&&p.key===key&&t-p.last<dt)return;
  p.key=key;p.last=t;
  const old=ctx;
  if(!p.fx)p.fx=layer(p,'fx',640,422,out?14:8,out?8:4,out?4:2,out?-.1:-2.76);
@@ -185,16 +185,21 @@ function animate(p,t,focused){
 }
 function update(){
  const sorted=places.slice();
+ const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  for(let p of sorted)p.distance=Math.hypot(cam.position.x-p.x,cam.position.z-p.z,cam.position.y-2);
  sorted.sort((a,b)=>a.distance-b.distance);
- let animations=0,hi=0;
+ let animations=0,hi=0,interest=0;
  for(const p of sorted){
-   const d=p.distance,near=d<(p.out?26:14),want=(settings.detail==='mesh'||settings.detail==='auto'&&near)&&d<43&&hi++<4;
+   const d=p.distance;
+   if(!p.sphere)p.sphere=new T.Sphere(new V3(p.x,p.out?4:2,p.z),p.out?11:5.6);
+   p.g.visible=frustum.intersectsSphere(p.sphere);
+   if(!p.g.visible)continue;
+   const near=d<(p.out?26:14),want=(settings.detail==='mesh'||settings.detail==='auto'&&near)&&d<43&&hi++<4;
    const focused=p.id===focusId;
    if(want)requestSet(p);
    const use=want&&p.ready;
    p.live.visible=!!use;
-   const tex=d<(p.out?86:67)&&!use?Fields.fetchField(p.id,tick):null;
+   const tex=d<(p.out?70:53)&&!use&&interest++<7?Fields.fetchField(p.id,tick):null;
    for(let pane of p.panes){
     pane.visible=!!tex;
     if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')

@@ -5,13 +5,14 @@
 <title>Parallax Spaces</title>
 <meta name="description" content="Explore 70 living spaces, from a late-night coffee shop to an open-air stage. Pan the camera and direct the activity in each scene.">
 <link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embed')</script>
 </head>
 <body>
 <header>
   <div class="brand"><img src="mark.svg" alt="" width="34" height="34">Parallax Spaces</div>
   <div class="headtools">
+    <button id="goCity" title="Explore this location in the city">City V2</button>
     <button id="depth" title="Look through the front and side windows into the same room" data-icon="cube" aria-label="3D rooms">3D rooms</button>
     <button id="wall" title="View a building with nine rooms" data-icon="grid" aria-label="Façade view">Façade</button>
     <button id="shuffle" title="Random space (R)" data-icon="shuffle">Shuffle</button>
@@ -57,5 +58,5 @@
 </main>
 </div>
 <dialog id="dialog"><div class="dhead"><h2></h2><button id="close" data-icon="close" aria-label="Close"></button></div><div id="body"></div></dialog>
-<script src="catalog.js"></script><script src="cast.js?v=2"></script><script src="scene.js?v=2"></script><script src="app.js?v=3"></script>
+<script src="catalog.js"></script><script src="cast.js?v=2"></script><script src="scene.js?v=2"></script><script src="app.js?v=4"></script>
 </body></html>
