@@ -1,0 +1,50 @@
+// Run from the project root after compiling bake.cpp. All mesh assets are local.
+const vm=require('vm'),fs=require('fs'),sharp=require('sharp'),z=require('zlib'),cp=require('child_process'),T=require('../vendor/three.min.js');
+const env=vm.createContext({});
+for(let a of ['sizes','sets'])vm.runInContext(fs.readFileSync('city/'+a+'.js','utf8'),env);
+const cache={};
+async function source(k){
+ if(cache[k])return cache[k];
+ if(['box','round','print'].includes(k)){
+  let g=k==='round'?new T.CylinderGeometry(.5,.5,1,24):new T.BoxGeometry();g.translate(0,.5,0);
+  const v=g.attributes;return cache[k]=[{p:v.position.array,n:v.normal.array,uv:v.uv.array,i:g.index.array,rgb:[255,255,255]}]
+ }
+ let buf=z.gunzipSync(fs.readFileSync('city/models/'+k+'.bin')),at=buf.indexOf(10),js=JSON.parse(buf.subarray(0,at++)),out=[];
+ for(let {nv,ni,nt,rgb} of js.parts){
+  let p=new Float32Array(nv*3),n=new Float32Array(nv*3),uv=new Float32Array(nv*2);
+  for(let i=0;i<nv;i++,at+=16){
+   for(let j=0;j<3;j++){p[i*3+j]=buf.readInt16LE(at+j*2)/32000;n[i*3+j]=buf.readInt8(at+6+j)/127}
+   for(let j=0;j<2;j++)uv[2*i+j]=buf.readInt16LE(at+10+j*2)/2048
+  }
+  const i=new Uint16Array(Uint8Array.from(buf.subarray(at,at+=ni*2)).buffer);
+  let tex=nt?await sharp(buf.subarray(at,at+=nt)).ensureAlpha().raw().toBuffer({resolveWithObject:true}):null;
+  out.push({p,n,i,uv,rgb,tex})
+ }
+ return cache[k]=out
+}
+async function scene(id){
+ let blocks=[],objects=env.layout(id);
+ for(let {k,x,y,z,w,h,d,a,c} of objects){
+  for(const g of await source(k)){
+   let {p,n,i,uv,rgb,tex}=g;
+   if(k==='print')tex=await sharp('art/'+id+'.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true});
+   const {width,height}=tex?.info||{width:0,height:0};
+   const data=new Float32Array(p.length*3),cs=Math.cos(a),sn=Math.sin(a);
+   for(let j=0;j<p.length/3;j++){
+    let u=j*9,v=j*3;
+    data[u]=x+cs*w*p[v]+sn*d*p[v+2];data[u+1]=y+h*p[v+1];data[u+2]=z-sn*w*p[v]+cs*d*p[v+2];
+    data[u+3]=uv[j*2];data[u+4]=uv[j*2+1];
+    let dot=(.32*cs-.34*sn)*n[v]+.8*n[v+1]+(.34*cs+.32*sn)*n[v+2];
+    let light=(k==='print'?1:(.78+.34*dot))*(.73+.27*Math.min(1,data[u+1]*2));
+    for(let b=0;b<3;b++)data[u+5+b]=rgb[b]/255*(c>>>(16-8*b)&255)*light*[1,.944,.858][b];
+   }
+   blocks.push(Buffer.from(new Int32Array([p.length/3,i.length,width,height]).buffer),Buffer.from(data.buffer),Buffer.from(i.buffer),tex?.data||Buffer.alloc(0))
+  }
+ }
+ fs.writeFileSync('tmp/'+id,Buffer.concat(blocks))
+}
+(async()=>{fs.mkdirSync('tmp',{recursive:true});
+ for(let id=+(process.argv[2]||0);id<+(process.argv[3]||70);id++){
+   await scene(id);cp.execFileSync('tmp/bake',[String(id)]);fs.unlinkSync('tmp/'+id);console.log(id,fs.statSync('city/views/'+id+'.webp').size)
+ }
+})()
