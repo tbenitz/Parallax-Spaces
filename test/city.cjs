@@ -1,0 +1,37 @@
+const fs=require('fs'),vm=require('vm'),{createCanvas,Image,loadImage,Path2D}=require('@napi-rs/canvas');
+Image.prototype.close=()=>{};
+global.window=global;global.self=global;global.Image=Image;global.Path2D=Path2D;
+global.THREE=require('../vendor/three.min.js');process.chdir(require('path').join(__dirname,'..'));
+global.createImageBitmap=async blob=>loadImage(Buffer.from(await blob.arrayBuffer()));
+global.fetch=async url=>new Response(fs.readFileSync(url.split('?')[0]));
+let cb,g;
+global.THREE.WebGLRenderer=class{constructor(){this.debug={};this.info={render:{}}}setSize(){}setPixelRatio(){}setClearColor(){}render(w,c){w.updateMatrixWorld();g=w}};
+global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.innerHeight=800;global.location={search:'',href:'https://test.test/city.html'};global.history={replaceState(){}};global.matchMedia=()=>({matches:false});global.requestAnimationFrame=f=>cb=f;
+const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
+global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
+THREE.TextureLoader.prototype.load=function(x){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;return t};
+for(let k of ['catalog','cast','scene','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/life','city/motion','city/explore']){
+ let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
+ vm.runInThisContext(src,{filename:k})
+}
+const {places,go,settings,cam,blocked,selectMode,updateCamera}=runTest;
+(async()=>{
+console.log('places',places.length,places.filter(Boolean).length);
+let count=0;let time=0;let faults=[];
+for(let p of places){
+ go(p.id);
+ for(let i=0;i<10;i++)cb(time+=90);
+ for(let act of [...p.s.effects,...p.s.actions]){settings.act=act;cb(time+=100);count++}
+ for(let i=0;i<80;i++){
+  updateCamera(.65);let {x,y,z}=cam.position;
+  if(blocked(x,z,y))faults.push([p.id,x,y,z])
+ }
+ await new Promise(r=>setTimeout(r,60));
+}
+await Promise.all(places.map(p=>p.loading));
+if(count!==415||places.length!==70||!places.every(p=>p.ready)||faults.length)throw Error(JSON.stringify(faults.slice(0,3)));
+console.log('Actions',count,'live groups',places.filter(p=>p.ready).length,'orbit collisions',faults.length, faults.slice(0,4));go(0);cb(time+200);
+let calls=0,tri=0,fr=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+g.traverseVisible(o=>{if(o.isMesh&&fr.intersectsObject(o)){calls++;tri+=o.geometry.index.count*(o.count||1)/3}});
+console.log({calls,tri});
+})();

@@ -20,14 +20,14 @@ int main(int argc,char**argv){
   file.read((char*)m.v.data(),m.v.size()*sizeof(V));file.read((char*)m.f.data(),m.f.size()*2);file.read((char*)m.tex.data(),m.tex.size());
   meshes.push_back(move(m));
  }
- const int W=224,H=out?160:112,cols=out?8:10,rows=out?9:5;
+ const int W=336,H=out?240:168,cols=out?8:10,rows=out?9:5;
  vector<uint8_t> sheet(cols*W*rows*H*4,255);
  #pragma omp parallel for schedule(dynamic)
  for(int k=0;k<cols*rows;k++){
   int col=k%cols,row=k/cols;
   const bool side=col>=5;
-  float ex=(col%5-2)*7.7f, ey=(row-2)*4.4f;
-  float yaw=(k%24)*M_PI/12,el=(k/24)*.53f;
+  float ex=(col%5-2)*7.7f, ey=(row==0?-2.f:row==1?-.5f:row==2?1.f:row==3?3.5f:8.f);
+  float yaw=(k%24)*M_PI/12,el=.085f+(k/24)*.47f;
   float sn=sin(yaw),cs=cos(yaw),s=sin(el),c=cos(el);
   vector<uint8_t> pixels(W*H*4,255);vector<float> z(W*H,10000);
   vector<P> q;

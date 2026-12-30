@@ -40,23 +40,34 @@ function panelInfo(){
  const url=new URL(location.href);url.searchParams.set('scene',id+1);history.replaceState(null,'',url)
 }
 function selectMode(m,notify=true){
+ if(m==='fly'&&mode==='orbit'&&notify){cam.position.y=18;tilt=-.44}
  mode=m;held.clear();joy.fill(0);drag=null;
- if(m==='walk'){cam.position.y=1.79;tilt=clamp(tilt,-.54,.54)}
+ if(m==='walk'){
+  const p=cam.position;let ox=p.x,oz=p.z;
+  if(blocked(ox,oz,1.79)){
+    outer:for(let radius=.5;radius<18;radius+=.5)for(let i=0;i<32;i++){
+     let a=TAU*i/32;const x=ox+radius*cos(a),z=oz+radius*sin(a);
+     if(!blocked(x,z,1.79)){p.x=x;p.z=z;break outer}
+    }
+  }
+  p.y=1.79;tilt=clamp(tilt,-.21,.21)
+ }
  if(m==='orbit'){
-  let p=places[focusId];az=p.out?.24:.515;radius=p.out?17.7:10.45;lift=p.out?.173:.035;auto=true;stopped=0
+  let p=places[focusId];az=p.out?.24:.515;radius=p.out?14.85:11.6;lift=p.out?.157:.035;auto=true;stopped=0
  }
  for(let k of modes)$(k).setAttribute('aria-pressed',m===k);
  $('hud').classList.toggle('roam',m!=='orbit');
  if(notify)tip(m==='fly'?'WASD to fly · E up · Q down · Shift to speed up':m==='walk'?'WASD to walk · Drag to look around':'Drag to orbit · Scroll to zoom')
 }
 function go(id){
+ redraw();
  focusId=(id+70)%70;settings.act='mix';panelInfo();selectMode('orbit',false);
  for(let d of document.querySelectorAll('dialog[open]'))d.close();
  updateCamera(0);
 }
 function blocked(x,z,y){
  if(Math.abs(x)>140||Math.abs(z)>100)return true;
- for(let [cx,cz,w,d] of walls)if(Math.abs(x-cx)<w+.18&&Math.abs(z-cz)<d+.18)return true;
+ for(let [cx,cz,w,d,roof] of walls)if(y<roof+1.65&&Math.abs(x-cx)<w+.18&&Math.abs(z-cz)<d+.18)return true;
  for(let p of places)if(p.out&&Math.abs(x-p.x)<14&&Math.abs(z-p.z)<14){
    for(let o of p.items){
     if(o.y+o.h<.2||o.y>y+.2||o.y+o.h<y-1.6)continue;
@@ -77,7 +88,7 @@ function updateCamera(dt){
  const f=down('w','arrowup')-down('s','arrowdown')-joy[1],r=down('d','arrowright')-down('a','arrowleft')+joy[0];
  const up=down('e')-down('q');
  if(mode==='orbit'&&(f||r||up)){
-  const save=[...held];selectMode(up?'fly':'walk');for(let k of save)held.add(k)
+  const save=[...held];selectMode(up?'fly':'walk',false);for(let k of save)held.add(k)
  }
  if(mode==='orbit'){
   let p=places[focusId];
@@ -155,8 +166,8 @@ function populate(){
  for(let p of places){
   const s=p.s;
   if(filter&&s.outside!==(filter===2))continue;
-  if(![s.name,s.tags,categories[s.group],...[...s.actions,...s.effects].map(a=>INDOOR[a]||OUTDOOR[a])].join(' ').toLowerCase().includes(q))continue;
-  const b=document.createElement('button');b.innerHTML='<img alt="" loading="lazy" src="art/'+p.id+'.webp"><span><small>'+String(p.id+1).padStart(2,'0')+' · '+categories[s.group]+'</small>'+s.name+'</span>';
+  if(![s.name,s.tags,s.group,...[...s.actions,...s.effects].map(a=>INDOOR[a]||OUTDOOR[a])].join(' ').toLowerCase().includes(q))continue;
+  const b=document.createElement('button');b.innerHTML='<img alt="" loading="lazy" src="art/'+p.id+'.webp"><span><small>'+String(p.id+1).padStart(2,'0')+' · '+s.group+'</small>'+s.name+'</span>';
   b.onclick=()=>go(p.id);list.append(b)
  }
  if(!list.childElementCount)list.textContent='No matching places.'
@@ -238,7 +249,7 @@ function render(ms){
 }
 resize();
 go(clamp((+params.get('scene')|0)-1,0,69));
-if(modes.includes(params.get('mode')))selectMode(params.get('mode'),false);
+if(modes.includes(params.get('mode')))selectMode(params.get('mode'),true);
 if(['field','mesh','depth'].includes(params.get('quality')))$('quality').value=settings.detail=params.get('quality');
 if(params.get('paused')==='1'){settings.playing=false;togglePause()}
 tip('Drag to look around · WASD to explore · M for map',5200);requestAnimationFrame(render)

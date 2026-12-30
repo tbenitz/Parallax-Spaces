@@ -17,8 +17,9 @@ void main(){
 const fragmentShader=`
 uniform sampler2D atlas;
 uniform float kind,lum,debugDepth;
-uniform vec2 span,tile;
-uniform mat3 alignCapture;
+uniform vec2 span,primary,secondary;
+vec2 tile;
+uniform mat3 alignCapture,alternate;
 uniform mat4 projectionMatrix;
 varying vec3 p,eye;
 varying float vz;
@@ -29,7 +30,7 @@ vec4 tap(vec3 q,float farZ){
  if(kind>1.5){
   uv=q.xy*32./((32.-q.z)*span);
  }else{
-  vec2 cam=(tile-vec2(kind*5.+2.,2.))*vec2(7.7,4.4);
+  vec2 cam=vec2((tile.x-kind*5.-2.)*7.7,tile.y<.5?-2.:tile.y<1.5?-.5:tile.y<2.5?1.:tile.y<3.5?3.5:8.);
   uv=(11.*q.xy-cam*q.z)/((11.-q.z)*span);
  }
  uv=uv*vec2(1.,-1.)+.5;
@@ -39,22 +40,22 @@ vec4 tap(vec3 q,float farZ){
  rgba.a=rgba.a>.975?100.:(rgba.a*255.-36.)/207.*farZ;
  return rgba;
 }
-void main(){
+vec4 resolveView(mat3 rotation){
  bool outSide=kind>1.5;
  float D=outSide?24.:kind>.5?8.:5.6;
  float start=outSide?12.:0.;
- vec3 v=alignCapture*(p-eye);
- vec3 anchor=alignCapture*p;
- if(v.z>=-.005)discard;
+ vec3 v=rotation*(p-eye);
+ vec3 anchor=rotation*p;
+ if(v.z>=-.005)return vec4(0.);
  vec3 slope=v/(-v.z);
  vec3 origin=anchor+slope*(anchor.z-start);
  // Find the first visible point at the recorded depth, with two refinement
  // samples to keep furniture edges from swimming between camera positions.
  float best=100.,quality=1e3;
  vec3 rgb=vec3(0.);
- float steps=eye.z>62.?4.:eye.z>32.?8.:15.;
+ float steps=eye.z>62.?6.:eye.z>32.?10.:21.;
  float stepSize=D/steps;
- for(int i=0;i<15;i++){
+ for(int i=0;i<21;i++){
   if(float(i)>=steps)break;
   float d=(float(i)+.5)*stepSize;
   vec4 a=tap(origin+slope*d,D);
@@ -62,7 +63,7 @@ void main(){
   if(err>stepSize*1.37||a.a>best)continue;
   for(int j=0;j<2;j++){
    vec4 b=tap(origin+slope*a.a,D);
-   if(b.a>50.){err=100.;break;}
+   if(b.a>50.)break;
    err=abs(b.a-a.a);
    a=b;
   }
@@ -71,20 +72,32 @@ void main(){
    if(err<.09)break;
   }
  }
- if(best>50.)discard;
+ if(best>50.)return vec4(0.);
  float z=vz*(1.+(best-start+anchor.z)/(-v.z));
- if(z>=-.05)discard;
+ if(z>=-.05)return vec4(0.);
+ return vec4(rgb,-z);
+}
+void main(){
+ tile=primary;
+ vec4 a=resolveView(alignCapture);
+ // A neighboring capture can see around edges hidden from the main camera.
+ if(a.w==0.&&eye.z<40.){
+    tile=secondary;
+    a=resolveView(alternate);
+ }
+ if(a.w==0.)discard;
+ float z=-a.w;vec3 rgb=a.rgb;
  gl_FragDepth=.5+.5*(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z);
  vec3 color=rgb*lum;
  color=mix(color,vec3(.35,.37,.48),1.-exp(-.000030*z*z));
- if(debugDepth>.5)color=mix(vec3(.08,.26,.43),vec3(1.,.68,.24),1.-best/D);
+ if(debugDepth>.5)color=mix(vec3(.08,.26,.43),vec3(1.,.68,.24),clamp(1.-(-z-eye.z+(kind>1.5?12.:0.))/(kind>1.5?24.:kind>.5?8.:5.6),0.,1.));
  gl_FragColor=vec4(color,1.);
 }`;
 const unit=new THREE.PlaneGeometry(1,1),V=THREE.Vector3;
 function make(kind){
  let w=[8,5.6,22][kind],h=kind===2?15.7142857:4;
  const uniforms={kind:{value:kind},atlas:{value:null},lum:{value:1},debugDepth:{value:0},
-    span:{value:new THREE.Vector2(w,h)},tile:{value:new THREE.Vector2()},alignCapture:{value:new THREE.Matrix3()}};
+    span:{value:new THREE.Vector2(w,h)},primary:{value:new THREE.Vector2()},secondary:{value:new THREE.Vector2()},alternate:{value:new THREE.Matrix3()},alignCapture:{value:new THREE.Matrix3()}};
  let pane=new THREE.Mesh(unit,new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms}));
  pane.scale.set(w,h,1);
  pane.position.set(kind===1?4:0,kind===2?4:2,kind===0?2.8:0);
@@ -99,23 +112,34 @@ function set(pane,tex,camera,lum,depth){
    pane.lookAt(camera.position);pane.getWorldPosition(axis);
    v.subVectors(camera.position,axis).normalize();
    let i=(Math.round(Math.atan2(v.x,v.z)*12/Math.PI)+24)%24,
-    j=Math.min(2,Math.max(0,Math.round(Math.asin(v.y)/.53)));
-   const at=i+j*24;
-   u.tile.value.set(at%8,Math.floor(at/8));
-   rot.makeRotationFromEuler(new THREE.Euler(-j*.53,i*Math.PI/12,0,'YXZ')).transpose();
+    j=Math.min(2,Math.max(0,Math.round((Math.asin(v.y)-.085)/.47)));
    pane.getWorldQuaternion(qc);
-   u.alignCapture.value.setFromMatrix4(rot.multiply(m.makeRotationFromQuaternion(qc)))
+   const near=frac(Math.atan2(v.x,v.z)*12/Math.PI+24.5)<.5?-1:1;
+   function capture(h,row,loc,rotation){
+     const at=h+row*24;
+     loc.value.set(at%8,Math.floor(at/8));
+     rot.makeRotationFromEuler(new THREE.Euler(-(.085+row*.47),h*Math.PI/12,0,'YXZ')).transpose();
+     rotation.value.setFromMatrix4(rot.multiply(m.makeRotationFromQuaternion(qc)))
+   }
+   capture(i,j,u.primary,u.alignCapture);
+   let dy=(Math.asin(v.y)-.085)/.47-j;
+   if(Math.abs(dy)>.27&&j+Math.sign(dy)>=0&&j+Math.sign(dy)<3)capture(i,j+Math.sign(dy),u.secondary,u.alternate);
+   else capture((i+near+24)%24,j,u.secondary,u.alternate)
  }else{
    pane.updateWorldMatrix(true,false);v.copy(camera.position).applyMatrix4(m.copy(pane.matrixWorld).invert());
    const lim=f=>Math.min(4,Math.max(0,Math.round(f+2)));
-   u.tile.value.set(5*k+lim(v.x*pane.scale.x*11/(7.7*Math.max(.2,v.z))),lim(v.y*4*11/(4.4*Math.max(.2,v.z))))
+   const y=v.y*4*11/Math.max(.2,v.z);
+   const x=v.x*pane.scale.x*11/(7.7*Math.max(.2,v.z)),a=lim(x),b=y< -1.25?0:y<.25?1:y<2.25?2:y<5.75?3:4;
+   u.primary.value.set(5*k+a,b);
+   const c=a===0?1:a===4?3:a+(x+2<a?-1:1);
+   u.secondary.value.set(5*k+c,b)
  }
 }
 const queue=[],cache=new Map();let pending=0;
 function pump(){
  while(queue.length&&pending<3){
   let q=queue.shift();pending++;
-  fetch('city/views/'+q.id+'.webp').then(r=>{if(!r.ok)throw Error('capture '+q.id);return r.blob()})
+  fetch('city/views/'+q.id+'.webp?v=2').then(r=>{if(!r.ok)throw Error('capture '+q.id);return r.blob()})
    .then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
     const t=new THREE.Texture(img);
     t.generateMipmaps=t.flipY=false;t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;

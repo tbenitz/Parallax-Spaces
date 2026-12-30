@@ -2,7 +2,7 @@
 const StreetLife=(()=>{
  const cars=[],scenery=group(world),lamps=[],trees=[];
  const patch=new T.MeshBasicMaterial({map:soft,color:0xffaf6a,opacity:.34,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
- const hints=picture('city/far.webp');
+ const hints=picture('city/far.webp?v=2');
  for(let p of places)if(p.out){
    let mat=new T.MeshBasicMaterial({map:hints,alphaTest:.39});
    p.far=panel(p.g,mat,0,4,0,22,15.714);
@@ -55,7 +55,8 @@ const StreetLife=(()=>{
   for(let p of places)if(p.out){
    const f=p.far;f.visible=!(p.live.visible||p.panes[0].visible);
    if(f.visible){
-    f.lookAt(cam.position);
+    f.rotation.y=Math.atan2(cam.position.x-p.x,cam.position.z-p.z);
+    f.rotation.order='YXZ';f.rotation.x=-.085;
     const a=Math.atan2(cam.position.x-p.x,cam.position.z-p.z),idx=(Math.round(a*4/Math.PI)+8)%8;
     if(idx!==p.col){
      const uv=f.geometry.attributes.uv;

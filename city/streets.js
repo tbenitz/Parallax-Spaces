@@ -139,6 +139,7 @@ const architecture=(()=>{
    cuboid(staticGroup,brick,x,2,z,8.8,4,8.8);
    cuboid(staticGroup,trim,x,4.48,z,20.32,.77,20.32);
    const floors=3+Math.floor(rand(h*17+3)*10);
+   walls.find(a=>a[0]===x&&a[1]===z).push(4.85+3.5*(floors+(h%3===0?5:0))+2);
    tower(x,z,20.14,20.14,4.85,floors,h+3);
    if(h%3===0)tower(x,z,15,15,4.85+floors*3.5,5,h+.2);
   }else{

@@ -77,7 +77,10 @@ function park(p){
  for(let z of [7.9,-7.9]){
   let f=group(g,z>0?-7.58:7.58,0,z,z>0?0:Math.PI);
   cuboid(f,b,0,1.15,0,2.81,2.28,.14);
-  panel(f,p.sign,0,2.044,.08,2.73,.37);panel(f,printMaterial(p.id),0,.97,.082,2.62,1.68);
+  for(let a of [0,Math.PI]){
+    const side=a===0?1:-1;
+    panel(f,p.sign,0,2.044,.08*side,2.73,.37,a);panel(f,printMaterial(p.id),0,.97,.082*side,2.62,1.68,a);
+  }
   shadow(f,0,0,4,1.41)
  }
 }
@@ -112,7 +115,7 @@ function animate(p,t,focused){
  const s=p.s,id=p.id,act=focused?settings.act:'mix',out=p.out;
  const lights=settings.lights,people=settings.people;
  let lane=out?2.5:0;
- let stamp=t+id*9.76;
+ let stamp=t+id*9.76;t+=2.71+frac(id*.37)*3;
  const dt=focused?1/27:1/13;
  let key=act+lights+people;
  if(!dirty&&p.key===key&&t-p.last<dt)return;
@@ -157,7 +160,7 @@ function animate(p,t,focused){
   }
   if(rapid){
    progress=frac(tr*.31);stride=1;
-   if(!vehicle&&Math.floor(tr*.31)%2===1){dir*=-1}
+   if(vehicle)dir=1;else if(Math.floor(tr*.31)%2===1)dir*=-1
   }
   if(stationary)progress=.5;
   const length=out?(vehicle?13:11):5.25;
@@ -165,8 +168,10 @@ function animate(p,t,focused){
   const heading=cam.position.clone().sub(transformPoint(p,x,.14,lane)),yaw=Math.atan2(heading.x,heading.z)-p.a;
   const opacity=Math.min(smooth(time/.32),smooth((duration-time)/.45));
   f.n.material.opacity=opacity*(rapid?Math.min(smooth(progress/.085),smooth((1-progress)/.085)):1);
-  f.n.position.set(x,1.222,lane);
-  f.n.rotation.y=(vehicle?0:yaw);
+  f.n.position.set(x,action==='guitar'?1.75:1.238,action==='guitar'?-.45:lane);
+  
+  // Keep broad props on their reserved path when the camera moves to the side.
+  f.n.rotation.y=vehicle||action==='crowd'?0:rapid||action==='dog'?Math.asin(clamp(sin(yaw),-.41,.41))+(cos(yaw)<0?Math.PI:0):yaw;
   f.n.scale.set(4,2.5,1);
   const scale=1.28;
   if(vehicle){
@@ -199,7 +204,7 @@ function update(){
    if(want)requestSet(p);
    const use=want&&p.ready;
    p.live.visible=!!use;
-   const tex=d<(p.out?70:53)&&!use&&interest++<7?Fields.fetchField(p.id,tick):null;
+   const tex=d<(p.out?70:53)&&!use&&interest++<5?Fields.fetchField(p.id,tick):null;
    for(let pane of p.panes){
     pane.visible=!!tex;
     if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')

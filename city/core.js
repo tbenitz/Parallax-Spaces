@@ -1,7 +1,7 @@
 'use strict';
 const T=THREE,V3=T.Vector3,elem=id=>document.getElementById(id);
 const world=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.075,510),view=elem('city');
-const renderer=new T.WebGLRenderer({canvas:view,alpha:false,antialias:false,powerPreference:'high-performance'});
+const renderer=new T.WebGLRenderer({canvas:view,alpha:false,antialias:true,powerPreference:'high-performance'});
 renderer.outputColorSpace=T.SRGBColorSpace;renderer.setClearColor(0x34304a);
 world.fog=new T.FogExp2(0x656480,.0056);
 const loader2=new T.TextureLoader(),textures=new Map();
