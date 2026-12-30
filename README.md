@@ -1,0 +1,51 @@
+# Parallax Spaces
+
+A browser gallery of 50 interiors and 20 outdoor locations. The [gallery](https://tbenitz.github.io/Parallax-Spaces/) shows one animated scene at a time. The [façade](https://tbenitz.github.io/Parallax-Spaces/wall.html) puts nine interiors on one building and runs them from a shared clock. Two windows have people and two are dark. On narrow screens, it shows eight windows.
+
+## Open it
+
+Open `index.html` from the extracted folder or serve the repository root as a static site. Keep the art directory beside the HTML files. The gallery runs locally with no build step, web fonts, model downloads or external runtime dependencies.
+
+Search by location, category or activity. Try **spin cycle**, **TV broadcast**, **ceiling fan**, **concert**, **basketball** or **dog walk**. **Scene mix** rotates through compatible performances. The atmosphere options isolate one ambient effect and still allow people. Turning **People** off keeps equipment, weather and road traffic. **Empty space** clears moving actors, vehicles and ambient effects. Use **Lights** to switch between full lighting and a darkened scene. The camera can move even when the room is empty.
+
+Drag across the view to pan. Auto pan resumes after a short hold. Use the arrows for adjacent spaces, Space for playback, F for fullscreen, R to shuffle and ? for shortcuts. When reduced motion is requested by the device, playback and auto pan start paused.
+
+## Use a space in a game or website
+
+**Share** copies a link or iframe for the current settings. Add a distinct numeric seed to offset the timing of repeated spaces. Scene numbers are 1–50 indoors and 51–70 outdoors.
+
+```html
+<iframe title="Coffee shop" width="480" height="300" loading="lazy"
+  src="index.html?scene=1&embed=1&activity=sip&auto=0&seed=12"></iframe>
+```
+
+The parent can send `{ type: 'parallax-spaces', x: 0.4, y: 0, people: true, lights: true, playing: true }` with postMessage. Camera values range from −1 to 1. Supplying a camera offset hands camera control to the parent. Send `auto: true` to resume automatic motion. Hidden or offscreen previews suspend updates and very small embeds hold a still frame.
+
+For several windows, use one page with the three renderer scripts and the art folder. See [wall.html](wall.html) for the complete example. Use a separate canvas for each window. The drawing API also works with a canvas used as a texture by a 3D engine. Give each window a different seed and a stable clock. Keep the aspect ratio near 1.6 for the full composition.
+
+```html
+<canvas id="room" width="480" height="300"></canvas>
+<script src="catalog.js"></script>
+<script src="cast.js"></script>
+<script src="scene.js"></script>
+<script>
+const cafe = ParallaxSpaces.create(document.querySelector('#room'), 1, {
+  activity: 'mix', people: true, lights: true, seed: 5
+})
+function render(ms) {
+  cafe.draw(ms / 1000, { x: Math.sin(ms / 4500), y: 0, visible: true, distant: false })
+  requestAnimationFrame(render)
+}
+requestAnimationFrame(render)
+</script>
+```
+
+`ParallaxSpaces.list` includes each scene's available activity keys. Pass `visible: false` to skip a draw or `distant: true` to cache a static view. For a large city, allocate canvases only for nearby visible windows. Use the atlas in `art/index.webp` for small distant windows. It has seven columns and ten rows in catalog order.
+
+## Art and motion
+
+The renderer uses original AI-generated location artwork, costume and portrait textures, vehicle cutouts and foreground props. It layers those assets with a procedural jointed cast, localized effects, glass and stationary frames. The rooms are 2.5D views with limited camera travel. Lighting changes use color grading and effects. Some light and shadow detail is baked into the artwork.
+
+Each location in [catalog.js](catalog.js) defines the clear floor boundary, compatible actions, effects and foreground dressing. Walking follows a reserved horizontal aisle in front of the fixed furniture. A near plant or frame can hide a passerby. The camp and alpine trail use confined poses, and the guitarist has a separate stage position. The system does not infer obstacles from arbitrary new images. Calibrate the floor and any fixed positions when adding a scene.
+
+Run `node test/check.cjs` to verify catalog coverage, WebP files and route clearances. This checks the configured boundaries, so visually review new artwork and both camera extremes as well.

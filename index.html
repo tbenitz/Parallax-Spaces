@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parallax Spaces</title>
+<meta name="description" content="Explore 70 living spaces, from a late-night coffee shop to an open-air stage. Pan the camera and direct the activity in each scene.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embed')</script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="mark.svg" alt="" width="34" height="34">Parallax Spaces</div>
+  <div class="headtools">
+    <button id="wall" title="View a building with nine rooms" data-icon="grid" aria-label="Façade view">Façade</button>
+    <button id="shuffle" title="Random space (R)" data-icon="shuffle">Shuffle</button>
+    <button id="keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" data-icon="keyboard"></button>
+    <button id="share" title="Share this space or embed in a project" data-icon="link">Share</button>
+  </div>
+</header>
+<div class="layout">
+<aside aria-label="Space browser">
+  <div class="browse">
+    <label class="search"><span data-icon="search"></span><input type="search" id="search" placeholder="Search spaces" aria-label="Search spaces"><kbd>/</kbd></label>
+    <div id="filters" role="group" aria-label="Filter locations"><button aria-pressed="true">All <small>70</small></button><button aria-pressed="false">Indoor <small>50</small></button><button aria-pressed="false">Outdoor <small>20</small></button></div>
+  </div>
+  <div id="library"></div>
+</aside>
+<main>
+  <div id="viewer">
+    <section id="stage" aria-label="Interactive scene">
+      <canvas id="scene" width="1200" height="740" tabindex="0" aria-label="Animated scene. Drag to move the camera."></canvas>
+      <div id="status" role="status">Loading space…</div>
+      <div class="hud" id="badge"><i></i><span>Live</span></div>
+      <div class="hud transport">
+        <button id="prev" data-icon="prev" aria-label="Previous space" title="Previous space (←)"></button>
+        <button id="play" data-icon="pause" aria-label="Pause" title="Pause or play (Space)"></button>
+        <button id="next" data-icon="next" aria-label="Next space" title="Next space (→)"></button>
+        <div class="spacer"></div>
+        <span id="drag" data-icon="pan">Drag to pan</span>
+        <button id="full" data-icon="full" aria-label="Fullscreen" title="Fullscreen (F)"></button>
+      </div>
+    </section>
+    <div class="caption">
+      <div><div class="meta"><span id="type"></span><b> / </b><span id="group"></span></div>
+      <h1 id="name"></h1></div>
+      <div class="number"><span id="count">01</span> <span>/</span> 70</div>
+    </div>
+    <div id="controls">
+      <label id="action"><span data-icon="motion">Activity</span><select id="preset" aria-label="Activity"></select><span class="down" data-icon="down"></span></label>
+      <button id="people" data-icon="person" aria-pressed="true" title="Show or hide people (P)">People<i></i></button>
+      <button id="lights" data-icon="bulb" aria-pressed="true" title="Lights or daylight (L)">Lights<i></i></button>
+      <button id="auto" data-icon="cam" aria-pressed="true" title="Automatic camera movement (A)">Auto pan<i></i></button>
+    </div>
+  </div>
+</main>
+</div>
+<dialog id="dialog"><div class="dhead"><h2></h2><button id="close" data-icon="close" aria-label="Close"></button></div><div id="body"></div></dialog>
+<script src="catalog.js"></script><script src="cast.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</body></html>
