@@ -2,6 +2,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict');
 process.chdir(path.resolve(__dirname,'..'));
+const html=fs.readFileSync('room.html','utf8');
+const selector=html.match(/<select id="action3d"[^>]*>([^]*?)<\/select>/)[1];
+assert.deepEqual([...selector.matchAll(/<option value="(\w+)">[^<]+<\/option>/g)].map(m=>m[1]),
+  ['walk','shop','browse','wave','point','cheer','wait']);
+assert.equal((html.match(/id="switches"/g)||[]).length,1);
 const runtime=vm.createContext({Image:class {},document:{querySelector:()=>null},assert,fs,console});
 for(const src of ['catalog.js','cast.js','scene.js'])vm.runInContext(fs.readFileSync(src,'utf8'),runtime,{filename:src});
 vm.runInContext(`
