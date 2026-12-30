@@ -26,6 +26,33 @@ function title(p){
  });
  return new T.MeshBasicMaterial({map:t})
 }
+// Share the same low-resolution pair used by the upper floors until both
+// close-up textures arrive. Avoid keeping all 100 full-size textures resident.
+const interiors=picture('art/interiors.webp');
+function updateWalls(p,close){
+  if(close&&!p.wallPair){
+    const pair=p.wallPair={ready:0,maps:[]};
+    for(const folder of ['art/','art/side/']){
+      const tex=loader2.load(folder+p.id+'.webp',()=>{
+        if(p.wallPair===pair){pair.ready++;redraw()}
+      });
+      tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;pair.maps.push(tex)
+    }
+  }
+  if(!close&&p.wallPair){
+    p.wallPair.maps.forEach(tex=>tex.dispose());p.wallPair=null
+  }
+  const detailed=p.wallPair?.ready===2;
+  if(detailed!==p.detailed){
+    p.detailed=detailed;
+    p.rear.material.map=detailed?p.wallPair.maps[0]:interiors;
+    p.side.material.map=detailed?p.wallPair.maps[1]:interiors;
+    p.rear.geometry=RoomPanels.surface(false,detailed?p.s.floor:1,detailed?-1:p.id);
+    p.side.geometry=RoomPanels.surface(true,1,detailed?-1:p.id);
+  }
+  p.rear.material.color.setHex(settings.lights?0xfff7ef:0x465073);
+  p.side.material.color.setHex(settings.lights?0xede4d9:0x3e4768)
+}
 function shell(p){
  const g=group(staticGroup,p.x,.14,p.z,p.a),b=architecture.trim;
  const sign=title(p);p.sign=sign;
@@ -49,27 +76,24 @@ function shell(p){
  cuboid(g,architecture.brick,0,2,-2.852,8,4,.1);
  cuboid(g,p.id%3===1?tileMat:timber,0,-.013,0,8,.034,5.6);
  cuboid(g,0x35282b,0,4,0,8,.09,5.6);
- for(const y of [.1,1,3.72])cuboid(g,0x885838,-3.94,y,0,.06,.07,5.6);
- cuboid(g,0x403131,-3.979,.52,0,.045,1.02,5.6);
- for(let j=0;j<3;j++){
-   const z=(j-1)*1.68;
-   cuboid(g,0x251e27,-3.948,2.2,z,.086,1.09,1.4);
-   cuboid(g,0xb7a890,-3.9,2.2,z,.018,1.034,1.35);
-   const k=[50,53,54,55,57,61,63,66,67,69][(j+p.id)%10];
-   panel(g,printMaterial(k),-3.88,2.2,z,1.211,.866,Math.PI/2)
+ const trim=p.id%3===0?0x372721:p.id%3===1?0x564137:0x2e3032;
+ for(const y of [.065,3.84]){
+   cuboid(g,trim,-3.966,y,0,.068,.113,5.57);
+   cuboid(g,trim,0,y,-2.757,8,.113,.076)
  }
+ cuboid(g,trim,-3.971,1.96,-2.766,.068,3.9,.073);
  for(let i of [-2,-1,0,1,2]){
    cuboid(g,0x684432,0,3.887,i*1.2,8,.128,.114);
    for(let x of [-2.8,2.8])cuboid(g,0xffddab,x,3.811,i*1.2,.29,.021,.128)
  }
- const mat=new T.MeshBasicMaterial({map:picture('art/'+p.id+'.webp')});
- p.rear=panel(p.g,mat,0,2,-2.785,8,4);p.rear.geometry=sheet.clone();
- const uv=p.rear.geometry.attributes.uv;
- for(let i=0;i<4;i++)uv.setY(i,1-p.s.floor*(1-uv.getY(i)));
+ const mat=new T.MeshBasicMaterial({map:interiors,vertexColors:true});
+ p.rear=panel(p.g,mat,0,2,-2.785,8,4);
+ p.side=panel(p.g,mat.clone(),-3.985,2,0,5.6,4,Math.PI/2);
+ updateWalls(p,false);
 }
-const prints={};
-function printMaterial(id){
- return prints[id]??=new T.MeshBasicMaterial({map:picture('art/'+id+'.webp'),color:0xe8cba6})
+const posters={};
+function parkPoster(id){
+ return posters[id]??=new T.MeshBasicMaterial({map:picture('art/'+id+'.webp'),color:0xe8cba6})
 }
 function park(p){
  const g=group(staticGroup,p.x,.14,p.z),b=architecture.trim;
@@ -79,7 +103,7 @@ function park(p){
   cuboid(f,b,0,1.15,0,2.81,2.28,.14);
   for(let a of [0,Math.PI]){
     const side=a===0?1:-1;
-    panel(f,p.sign,0,2.044,.08*side,2.73,.37,a);panel(f,printMaterial(p.id),0,.97,.082*side,2.62,1.68,a);
+    panel(f,p.sign,0,2.044,.08*side,2.73,.37,a);panel(f,parkPoster(p.id),0,.97,.082*side,2.62,1.68,a);
   }
   shadow(f,0,0,4,1.41)
  }
@@ -169,7 +193,7 @@ function animate(p,t,focused){
  const effects=s.effects.includes(act)?[act]:s.effects;
  l.n.visible=lights&&act!=='still';l.n.material.opacity=1;
  if(l.n.visible){
-  const pic=p.rear?.material.map?.image,was=assets.bg;
+  const pic=p.detailed&&p.rear.material.map.image,was=assets.bg;
   if(pic)assets.bg=pic;
   ctx.setTransform(.64,0,0,422/(660*(out?1:s.floor)),0,0);
   for(const e of effects){
@@ -241,6 +265,7 @@ function update(){
    const d=p.distance;
    if(!p.sphere)p.sphere=new T.Sphere(new V3(p.x,p.out?4:2,p.z),p.out?11:5.6);
    p.g.visible=frustum.intersectsSphere(p.sphere);
+   if(!p.out)updateWalls(p,d<21||p.wallPair&&d<29);
    if(!p.g.visible)continue;
    const near=d<(p.out?26:14),want=(settings.detail==='mesh'||settings.detail==='auto'&&near)&&d<43&&hi++<4;
    const focused=p.id===focusId;
@@ -252,7 +277,6 @@ function update(){
     pane.visible=!!tex;
     if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
    }
-   if(p.rear)p.rear.material.color.setHex(settings.lights?0xfff7ef:0x465073);
    p.sign.color.setHex(settings.lights?0xffffff:0x666679);
    if(d<42&&animations++<7)animate(p,clock2,focused);
    else if(p.fig){if(p.crowd)p.crowd.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}

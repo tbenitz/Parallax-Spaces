@@ -49,7 +49,7 @@ const architecture=(()=>{
  const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
  const glassTower=new T.ShaderMaterial({
-  uniforms:{tiles:{value:picture('art/index.webp',false)},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
+  uniforms:{tiles:{value:picture('art/interiors.webp')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
   vertexShader:`attribute vec3 grid;varying vec2 local;varying vec3 params,ray,wp;
    void main(){
    mat4 mat=modelMatrix*instanceMatrix;
@@ -79,11 +79,28 @@ const architecture=(()=>{
     vec2 side=(step(vec2(0.),slope)-u)/(slope+vec2(.00001));
     float t=min(1.,min(side.x,side.y));
     vec2 hit=clamp(u+slope*t,.005,.995);
+    // Same apartment number on the back and the perpendicular return.
+    // Favor homes, studios and offices above the shopping district.
     float k=floor(50.*hash(cell+seed*3.76));
-    if(t<1.)hit=(side.x<side.y)?vec2(fract(.001+t*.98),hit.y):vec2(hit.x,.24+.41*t);
-    vec2 uv=(vec2(mod(k,7.),9.-floor(k/7.))+.015+.97*hit)/vec2(7.,10.);
-    vec3 room=textureLod(tiles,uv,clamp(log2(dist*.016),0.,4.)).rgb;
-    if(t<1.)room=mix(room*.26,vec3(.42,.29,.16),.64)*(.65+.55*t);
+    if(cell.y>0.&&v<.89){
+      float pick=hash(cell+seed*5.3);
+      k=pick<.76?12.+floor(pick*14.):(pick<.86?46.:(pick<.94?43.:41.));
+    }
+    bool onSide=t<1.&&side.x<side.y;
+    bool horizontal=t<1.&&!onSide;
+    if(onSide){
+      hit.x=slope.x<0.?t:1.-t;
+      k+=50.;
+    }
+    vec2 uv=(vec2(mod(k,10.),9.-floor(k/10.))+(vec2(4.)+vec2(224.,160.)*hit)/vec2(232.,168.))*.1;
+    vec3 room=pow(max(textureLod(tiles,uv,clamp(log2(dist*.021),0.,2.8)).rgb,vec3(0.)),vec3(.4545));
+    if(horizontal){
+      vec3 wood=mix(vec3(.28,.17,.12),vec3(.48,.32,.21),tex.r);
+      room=(slope.y<0.?wood:vec3(.36,.30,.26))*(.8+.2*t);
+    }else{
+      room*=onSide?.81:1.;
+      room*=.75+.25*smoothstep(0.,.13,min(min(hit.x,1.-hit.x),hit.y));
+    }
     if(v<.27&&v>.12&&q.y>1.-4.*v)room=vec3(.59,.49,.4)*(.82+.12*sin(f.y*138.));
     float bright=step(.403,v);
     if(v>.955)room+=vec3(.06,.12,.16)*(.67+.33*sin(cityTime*3.+seed));

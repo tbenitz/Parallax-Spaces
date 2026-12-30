@@ -69,7 +69,9 @@ const warm=unlit(0xffd69a),cool=unlit(0x91aac7);
 const plate=document.createElement('canvas');plate.width=720;plate.height=370;
 const plateCtx=plate.getContext('2d'),wallMap=new T.CanvasTexture(plate);wallMap.colorSpace=T.SRGBColorSpace;
 wallMap.anisotropy=4;wallMap.generateMipmaps=false;wallMap.minFilter=T.LinearFilter;
-const rear=new T.MeshBasicMaterial({map:wallMap});
+const rear=new T.MeshBasicMaterial({map:wallMap,vertexColors:true});
+const sideTexture=new T.Texture();sideTexture.colorSpace=T.SRGBColorSpace;sideTexture.anisotropy=4;
+const returnWall=new T.MeshBasicMaterial({map:sideTexture,vertexColors:true});
 const detail=document.createElement('canvas');detail.width=620;detail.height=409;
 const dark=surface(0x212020),trim=surface(0x715034);
 let lastPlateID=-1;
@@ -129,22 +131,10 @@ bs(building,concrete,0,-.29,0,49,.22,45);
 bs(building,iron,0,-.1,0,8.45,.18,5.7);
 bs(building,brick,0,2.1,-2.84,8.4,4.4,.26);
 bs(building,plaster,-4.13,2,0,.28,4,5.6);
-// Framed prints give the return wall relief and a sense of scale from the side.
-const prints=[54,67,69].map(id=>new T.MeshBasicMaterial({map:imageMap(R.outside[id],1,1)}));
-for(let i=0;i<3;i++){
-  const z=(i-1)*1.63;
-  bs(building,iron,-3.948,2.09,z,.082,1.035,1.37);
-  bs(building,ivory,-3.90,2.09,z,.025,.976,1.308);
-  flat(building,prints[i],-3.884,2.09,z,1.144,.757,Math.PI/2);
-  bs(building,brass,-3.88,2.74,z,.17,.05,.61);
-  bs(building,warm,-3.842,2.709,z,.07,.018,.54)
-}
-flat(building,rear,0,1.89,-2.697,8.0,3.78);
-for(let i=0;i<13;i++){
-  bs(building,trim,-3.955,.53,-2.55+i*.425,.04,1.05,.031)
-}
-bs(building,ebony,-3.978,.515,0,.042,1.03,5.47);
-for(let y of [.06,1.04,3.6])bs(building,brass,-3.938,y,0,.078,.047,5.44);
+// The recessed panels meet behind the corner moulding.
+flat(building,returnWall,-3.979,1.89,.028,5.47,3.78,Math.PI/2).geometry=RoomPanels.surface(true);
+flat(building,rear,0,1.89,-2.697,8.0,3.78).geometry=RoomPanels.surface();
+for(let y of [.055,3.69])bs(building,ebony,-3.953,y,.028,.076,.11,5.48);
 for(let y of [.05,3.69])bs(building,ebony,0,y,-2.64,8,.1,.095);
 for(let x of [-3.98,3.98])bs(building,iron,x,1.93,-2.64,.148,3.95,.16);
 bs(roof,ebony,0,3.92,0,8.6,.27,5.96);
@@ -196,7 +186,7 @@ function power(){
   sky.intensity=lights?1.62:.31;sun.intensity=lights?1.73:.25;
   sky.color.set(lights?0xffebcf:0x8ba5e3);warm.color.set(lights?0xffdca4:0x363334);
   rear.color.set(lights?0xffffff:0x354061);
-  for(const p of prints)p.color.set(lights?0xe1d3bd:0x353d57);
+  returnWall.color.set(lights?0xeee5db:0x303753);
   sign.color.set(lights?0xffffff:0x9a9fc7);
   for(const l of spots)l.intensity=lights?10.3:0;
   glass.uniforms.night.value=+!lights;plateTime=-1;invalidate()
@@ -311,19 +301,20 @@ function walkBy(a,time,act=activity){
   }
 }
 
-function backgroundImage(id){
+function backgroundImage(id,side=false){
   return new Promise((resolve,reject)=>{
     const image=new Image();
     image.onload=()=>resolve(image);
     image.onerror=()=>reject(Error('Room artwork failed'));
     if(location.protocol==='file:'){
       let k=Math.floor(id/10);
-      if(R['local'+k])image.src=R['local'+k][id%10];
+      const entry=(side?'side':'local')+k;
+      if(R[entry])image.src=R[entry][id%10];
       else{
         let tag=document.createElement('script');
-        tag.src='room/local'+k+'.js';tag.onload=()=>{image.src=R['local'+k][id%10]};tag.onerror=reject;document.head.append(tag)
+        tag.src='room/'+entry+'.js';tag.onload=()=>{image.src=R[entry][id%10]};tag.onerror=reject;document.head.append(tag)
       }
-    }else image.src='art/'+id+'.webp'
+    }else image.src=(side?'art/side/':'art/')+id+'.webp'
   })
 }
 function build(s,materials,image){
@@ -366,10 +357,12 @@ async function change(id){
   if(location.protocol!=='file:')history.replaceState(null,'','?scene='+(id+1));
   try{
     const names=[...new Set([...layouts[id].split(' '),'lamp','plant',id%2?'gray':'lilac'])];
-    const [image,...pairs]=await Promise.all([backgroundImage(id),...names.map(async name=>[name,await model(name)])]);
+    const [image,sideImage,...pairs]=await Promise.all([backgroundImage(id),backgroundImage(id,true),...names.map(async name=>[name,await model(name)])]);
     if(key!==generation)return;
     if(active){scene.remove(active.group);active.person.mixer.stopAllAction();active.person.mixer.uncacheRoot(active.person.mixer.getRoot())}
     active=build(s,Object.fromEntries(pairs),image);
+    // Install both textures only after the same selection has finished loading.
+    sideTexture.image=sideImage;sideTexture.needsUpdate=true;
     scene.add(active.group);fan.visible=s.effects.includes('fan');standardFloor.material=[1,2,4,7].includes(id%8)?slate:oak;
     label(s);plateTime=-1;power();get('fail').textContent='';
     if(key===1)tip('Drag to look around the corner · Scroll to zoom',3600);else tip('',0)

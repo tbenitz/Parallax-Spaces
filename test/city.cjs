@@ -9,8 +9,8 @@ global.THREE.WebGLRenderer=class{constructor(){this.debug={};this.info={render:{
 global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.innerHeight=800;global.location={search:'',href:'https://test.test/city.html'};global.history={replaceState(){}};global.matchMedia=()=>({matches:false});global.requestAnimationFrame=f=>cb=f;
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
-THREE.TextureLoader.prototype.load=function(x){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;return t};
-for(let k of ['catalog','cast','scene','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/life','city/motion','city/explore']){
+THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
+for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/life','city/motion','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -20,7 +20,12 @@ console.log('places',places.length,places.filter(Boolean).length);
 let count=0;let time=0;let faults=[];
 for(let p of places){
  go(p.id);
- for(let i=0;i<10;i++)cb(time+=90);
+ if(!p.out&&(!p.side||!p.rear||Math.abs(p.side.rotation.y-Math.PI/2)>.001))throw Error('wall pair '+p.id);
+ cb(time+=90);await Promise.resolve();for(let i=1;i<10;i++)cb(time+=90);
+ if(!p.out){
+   if(p.side.material.map.name!=='art/side/'+p.id+'.webp'||p.rear.material.map.name!=='art/'+p.id+'.webp')throw Error('Detail pair '+p.id);
+   if(p.side.geometry===p.rear.geometry)throw Error('UV collision '+p.id)
+ }
  for(let act of [...p.s.effects,...p.s.actions]){settings.act=act;cb(time+=100);count++}
  for(let i=0;i<80;i++){
   updateCamera(.65);let {x,y,z}=cam.position;
