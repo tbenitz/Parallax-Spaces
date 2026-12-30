@@ -21,7 +21,7 @@ header a{color:inherit;text-decoration:none}#back{border-radius:8px;background:v
 <body>
 <header><a href="index.html" class="brand"><img src="mark.svg" width="32" height="32" alt="">Parallax Spaces</a><div class="headtools"><button id="pause">Pause</button><button id="change">Shuffle rooms</button><a href="index.html" id="back">Gallery</a></div></header>
 <div id="shell"><div id="building" aria-label="Select any window to open that space"></div></div>
-<script src="catalog.js"></script><script src="cast.js"></script><script src="scene.js"></script>
+<script src="catalog.js"></script><script src="cast.js?v=2"></script><script src="scene.js?v=2"></script>
 <script>
 const building=document.querySelector('#building'),start=Number(new URLSearchParams(location.search).get('scene'))-1;
 let slots=[],clock=0,lastTick=0,look=0,dragLook=0,until=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;

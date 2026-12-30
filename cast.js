@@ -108,6 +108,32 @@ function bike(t){
   line(-28,-86,-12,-86,'#1a1716',5);oval(0,-30,8,8,'#302e2b');
   line(-13*cos(t),-30-13*sin(t),13*cos(t),-30+13*sin(t),'#6d6760',3)
 }
+// Hand props share one small texture sheet. Coordinates below use the source grid.
+function detail(sx,sy,sw,sh,x,y,w,h){
+  const f=assets.items.width/1254;
+  ctx.drawImage(assets.items,sx*f,sy*f,sw*f,sh*f,x,y,w,h)
+}
+function retriever(distance,hand){
+  const t=distance*.076,x=92,y=-33-1.8*abs(sin(t));
+  halo(x,1,45,4,'21,14,8',.5);
+  path('M'+hand.join(' ')+' Q75 -32 115 '+(y-14),'','#352516',1.2);
+  ctx.save();ctx.translate(x,y);ctx.scale(.23,.23);ctx.translate(-199,-216);
+  // Each paw swings about its own hip or shoulder. A mask keeps the legs
+  // separate from the coat, with a second mask for the tail pivot.
+  for(let back of [true,false])for(let front of [false,true]){
+    const phase=t+(back?Math.PI:0)+(front?Math.PI:0),px=front?274:135;
+    const foot=[px-57*cos(phase),216-y/.23-40*Math.max(0,sin(phase))];
+    const knee=[px-21*cos(phase)+(front?6:-30),289-17*Math.max(0,sin(phase))];
+    const dark=back?'#62381c':'#8e5127',light=back?'#9d632e':'#cc9251';
+    cloth([px,232],knee,27,14,light,dark,!back);
+    cloth(knee,[foot[0],foot[1]-10],12,10,light,dark,!back);
+    oval(foot[0]+5,foot[1]-7,17,8,light,.04);
+    if(!back)line(foot[0]-7,foot[1]-9,foot[0]+8,foot[1]-12,'#e7b36773',3)
+  }
+  ctx.save();ctx.translate(114,186);ctx.rotate(.24*sin(t*.74));detail(0,139,118,115,-114,-47,118,115);ctx.restore();
+  ctx.save();ctx.clip(new Path2D('M87 164L250 105L290 40H408V280L300 260L272 287L243 279L224 294L175 263L148 289L100 274L72 221Z'));
+  detail(0,25,408,274,0,25,408,274);ctx.restore();ctx.restore()
+}
 function dog(phase,hand){
   const x=93,y=-32-abs(sin(phase))*3;
   path('M'+hand.join(' ')+' Q70 -23 108 '+(y-3),'','#2c211b',1.2);
@@ -126,14 +152,39 @@ function dog(phase,hand){
   oval(20,-15,5,9,'#673318',.35*sin(phase));oval(29,-19,1.4,1.3,'#161313');ctx.restore()
 }
 function guitar(t){
+  if(assets.items?.naturalWidth){
+    ctx.save();ctx.translate(4,-101+sin(t*3));ctx.rotate(.15+.03*sin(t*3));
+    path('M-10 -37L-9 5L33 -16',null,'#271c16',3);
+    detail(420,38,443,352,-19,-42,72,57);ctx.restore();return
+  }
   ctx.save();ctx.translate(5,-99);ctx.rotate(-.32);
   line(-3,-5,49,-7,'#603517',6);line(47,-7,55,-7,'#261b16',7);
   oval(-3,0,14,17,'#914b22');oval(11,-2,11,13,'#b96928');oval(4,0,6,6,'#181313');
   line(-11,0,54,-6,'#dfc69a',1.4);ctx.restore()
 }
+function handItem(action,t,y){
+  switch(action){
+    case 'sip':case 'drink':
+      ctx.rotate(-.56*Math.pow(Math.max(0,sin(t*1.56)),4));detail(930,460,235,320,-5,-11,13,18);break;
+    case 'market':case 'shop':
+      ctx.rotate(.125*sin(5*t));detail(898,13,316,395,-14,-1,30,38);break;
+    case 'tray':detail(4,525,410,168,-19,-19,45,18);break;
+    case 'read':ctx.rotate(-.32);detail(835,844,410,377,-11,-16,25,23);break;
+    case 'carry':detail(432,492,393,258,-8,-21,37,25);break;
+    case 'hoop':{
+      const by=(-y-15)*(2*frac(t*1.5)-1)**2;
+      ctx.translate(3,by+6);ctx.rotate(t*2.9);detail(27,850,364,370,-11,-11,22,22);break
+    }
+    case 'photo':
+      detail(465,861,333,346,-3,-13,17,18);
+      if(frac(t/3)<.026)glow(12,-8,35,'235,246,255',.85);break;
+    default:return false
+  }return true
+}
 function prop(action,w,t,hip){
   let [x,y]=w;
   ctx.save();ctx.translate(x,y);
+  if(assets.items?.naturalWidth&&handItem(action,t,y)){ctx.restore();return}
   if(action==='sip'||action==='drink'){
     ctx.rotate(-.56*Math.pow(Math.max(0,sin(t*1.56)),4));
     path('M-6 -9L6 -9 L4.5 8 L-4.5 8Z',grad(-6,0,6,0,'#a9a28e','#ebe1ce','#8f8069'));box(-5,-4,10,7,grad(-5,0,5,0,'#483326','#986039','#55321d'));box(-7,-11,14,3,'#262323')
@@ -216,7 +267,7 @@ function performer(action,t,x,y,h,id,direction,distance,amount){
     if(action==='photo')w=[s[0]+22-4*(1-amount),hip-65+31*amount+2*sin(t*2)];
     if(k<0)return w;
     switch(action){
-      case 'sip':case 'drink':w=[s[0]+mix(27,22,drink),hip-31-31*drink];break;
+      case 'sip':case 'drink':w=[s[0]+mix(27,21,drink),hip-31-31*drink];break;
       case 'text': w=[29,hip-33+1.8*sin(t*3)];break;
       case 'call': w=[3,hip-67];break;
       case 'shop':case 'market':w=[8-14*sway,hip-3];break;
@@ -236,7 +287,7 @@ function performer(action,t,x,y,h,id,direction,distance,amount){
     if(k>0)prop(action,w,t,hip);
     hand(w,skin,atan2(b[0]-w[0],w[1]-b[1]))
   }
-  if(action==='dog')dog(phase,wrist(1));
+  if(action==='dog'){if(assets.items?.naturalWidth)retriever(distance,wrist(1));else dog(phase,wrist(1))}
   for(let k of [-1,1]){
     let [ankle,angle]=foot(k);
     if(ankle[1]>-10)halo(ankle[0]+5,0,20,2,'0,0,0',.72);

@@ -8,7 +8,7 @@ function loadArt(key,src){
   let im=new Image();assets[key]=im;
   im.onload=()=>{state.dirty=true};im.src='art/'+src+'.webp';return im
 }
-loadArt('props','props');loadArt('cast','cast');loadArt('stride','stride');
+loadArt('props','props');loadArt('cast','cast');loadArt('stride','stride');loadArt('items','items');
 function background(space){
   const im=loadArt('bg',space.id);
   if([59,62,63,68].includes(space.id)&&!assets.cars)loadArt('cars','cars');
@@ -153,7 +153,10 @@ function outdoors(effect,t,id){
       let x=[250,346,535,627,752][j],y=270,u=x+146*sin(t*1.32+j*3);
       ctx.save();ctx.globalCompositeOperation='screen';
       let c=j%2?'246,75,224':'58,148,255';
-      path('M'+x+' '+y+' L'+(u+95)+' 524 L'+(u-95)+' 524Z',grad(x,y,u,524,'rgba('+c+',.62)','rgba('+c+',0)'));
+      const light=grad(x,y,u,524,'rgba('+c+',.12)','rgba('+c+',0)');
+      for(let radius=37;radius<152;radius+=16){
+        path('M'+x+' '+y+' L'+(u+radius)+' 524 L'+(u-radius)+' 524Z',light)
+      }
       glow(x,y,66,c,.54);halo(u,502,82,19,c,.63);ctx.restore()
     }
   }
@@ -302,11 +305,17 @@ function placement(s,action,elapsed,seed){
   let x=fixed?({64:767,67:563,52:368,58:457})[s.id]||512:500+(d-span*.5)*dir;
   let y=Math.max(.85,s.floor+.049)*H;
   if(s.id===52&&action==='guitar'){y=496;h=178}
+  if(s.id===67&&action==='hike'){
+    // Short visible stretch of the diagonal trail, between the stone borders.
+    const u=clamp(elapsed/4.8);
+    return {x:504+148*u,y:555+70*u,h:142+99*u,direction:1,distance:183*u,amount:1,
+      duration:4.8,offset:1.9,speed,action,motor}
+  }
   
   return {x,y,h,direction:fixed&&s.id===64?-1:dir,distance:d*180/h,amount:fixed?0:amount,
     duration:fixed?7:duration,offset:fixed?0:stop/speed-(pause?.34:span/speed*.13),speed,action,motor}
 }
-function performSequence(s,t,selected,people){
+function performSequence(s,t,selected,people,px,py){
   let seq=selected?[selected]:s.actions.filter(a=>!['walk','stroll','sweep'].includes(a));
   // A complete off-screen exit separates actors. No two performers share the aisle.
   const seed=s.id*17;
@@ -323,14 +332,18 @@ function performSequence(s,t,selected,people){
     elapsed-=pose.duration;order++
   }while(order<8*seq.length);
   const {x,y,h,direction,distance,amount,action,motor,speed}=pose;
-  const actor=(seed+order*3)%8;
+  const anchored=['guitar','sweep','hoop','crowd'].includes(action)||[64,67].includes(s.id);
+  const actor=(seed+(anchored&&selected?0:order*3))%8;
   ctx.save();
-  if(['guitar','sweep','hoop','crowd'].includes(action)||[64,67].includes(s.id))
-    ctx.globalAlpha=selected?1:Math.min(smooth(elapsed/.5),smooth((pose.duration-elapsed)/.5));
+  if(anchored)
+    ctx.globalAlpha=selected&&action!=='hike'?1:Math.min(smooth(elapsed/.5),smooth((pose.duration-elapsed)/.5));
   if(motor)car(t,action==='cab'?0:[63,68].includes(s.id)?2:1,x,y,speed);
   else if(action==='crowd')fans(t);
   else {
-    performer(action,t+rand(seed+order)*6,x,y,h,actor,direction,distance,amount);
+    ctx.save();
+    if(action==='guitar'||s.id===67)ctx.translate(-32*px,-12*py);
+    performer(action,t+rand(seed+(anchored&&selected?0:order))*6,x,y,h,actor,direction,distance,amount);
+    ctx.restore();
     if(s.id===52&&action==='guitar'&&!selected)fans(t);
   }
   ctx.restore()
@@ -343,7 +356,7 @@ function paint(target=canvas,state=gallery){
   const width=Math.min(910,589*ratio),height=Math.max(506,width/ratio);
   ctx.setTransform(target.width/width,0,0,target.height/height,0,0);
   ctx.save();ctx.translate(width/2,height/2);
-  const cy=clamp(Math.max(342, Math.max(.85,s.floor+.049)*H+32-height/2), height/2+19,H-height/2-20);
+  const cy=clamp(Math.max(s.id===67?640-height/2:342, Math.max(.85,s.floor+.049)*H+32-height/2), height/2+19,H-height/2-20);
   ctx.translate(-500,-cy);
   // Independent depth planes. The image overhang is wider than the camera range.
   let ambient=t+s.id*7.761;
@@ -356,7 +369,7 @@ function paint(target=canvas,state=gallery){
   for(let key of active)if(!near.includes(key))(s.outside?outdoors:indoors)(key,ambient,s.id);
   ctx.restore();
   ctx.save();ctx.translate(-px*8,-py*6);
-  if(state.mode!=='still')performSequence(s,t,s.actions.includes(state.mode)?state.mode:null,state.people);
+  if(state.mode!=='still')performSequence(s,t,s.actions.includes(state.mode)?state.mode:null,state.people,px,py);
   for(let key of active)if(near.includes(key))outdoors(key,ambient,s.id);
   ctx.restore();
   ctx.save();ctx.translate(px*24,py*14);foreground(s,state.mode==='still'?0:t,px);ctx.restore();
