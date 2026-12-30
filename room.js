@@ -16,7 +16,8 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));
 let pick=clamp((Number(new URLSearchParams(location.search).get('scene'))|0)-1,0,49);
 let generation=0,occupants=true,lights=true,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let t=0,last=0,plateTime=-1,active=null;
+let t=0,last=0,plateTime=-1,active=null,dirty=true,activity='walk';
+const invalidate=()=>{dirty=true};
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.055,85);
 scene.background=new T.Color(0x343c52);
 scene.fog=new T.FogExp2(0x303246,.014);
@@ -51,7 +52,7 @@ function flat(parent,mat,x,y,z,w,h,yaw=0){
   const obj=new T.Mesh(plane,mat);obj.position.set(x,y,z);obj.scale.set(w,h,1);obj.rotation.y=yaw;parent.add(obj);return obj
 }
 function imageMap(data,a,b){
-  const tex=new T.TextureLoader().load(data);tex.colorSpace=T.SRGBColorSpace;
+  const tex=new T.TextureLoader().load(data,invalidate);tex.colorSpace=T.SRGBColorSpace;
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(a,b);tex.anisotropy=4;return tex
 }
 function surface(color,map=null,metalness=0,roughness=.68){
@@ -74,7 +75,7 @@ const dark=surface(0x212020),trim=surface(0x715034);
 let lastPlateID=-1;
 function refreshDetail(){
   const s=active?.space;if(!s||!active.image.naturalWidth)return;
-  if(t-plateTime<.083&&lastPlateID===s.id)return;
+  if(plateTime>=0&&lastPlateID===s.id&&(!active.animatedWall||!lights||t-plateTime<.083))return;
   plateTime=t;lastPlateID=s.id;
   const beforeCtx=ctx,old=assets.bg;
   ctx=detail.getContext('2d');ctx.setTransform(detail.width/1000,0,0,detail.height/660,0,0);
@@ -94,25 +95,31 @@ const contact=new T.MeshBasicMaterial({map:shadowMap(),transparent:true,opacity:
 function foot(parent,x,z,w,d){
   const g=flat(parent,contact,x,.009,z,w,d);g.rotation.x=-Math.PI/2;g.renderOrder=1;return g
 }
-// A single pair of transparent panes. Only reflections live on the glass.
+// The same streetscape is visible around the building and reflected in the glass.
+const district=imageMap(R.outside[59],1,1);
+district.wrapS=T.MirroredRepeatWrapping;district.wrapT=T.ClampToEdgeWrapping;
+const skyline=new T.MeshBasicMaterial({map:district,color:0xa8adc8});
+for(let i=0;i<4;i++){
+  const edge=new T.Group();edge.rotation.y=i*Math.PI/2;
+  flat(edge,skyline,0,8.19,-21,42.06,26);
+  scene.add(edge)
+}
 const glass=new T.ShaderMaterial({
   transparent:true,side:T.DoubleSide,depthWrite:false,
-  uniforms:{night:{value:0}},
+  uniforms:{night:{value:0},street:{value:district}},
   vertexShader:`varying vec3 loc; varying vec3 n;
   void main(){vec4 wp=modelMatrix*vec4(position,1.);loc=wp.xyz;
   n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*wp;}`,
-  fragmentShader:`varying vec3 loc; varying vec3 n;uniform float night;
+  fragmentShader:`varying vec3 loc; varying vec3 n;uniform float night;uniform sampler2D street;
     void main(){
       vec3 dir=normalize(loc-cameraPosition),r=reflect(dir,n);
       float facing=abs(dot(dir,n));
-      float f=.04+.26*pow(1.-facing,3.);
-      vec2 a=vec2(atan(r.x,r.z)*9.,r.y*18.);
-      float b=fract(sin(dot(floor(a),vec2(41.73,112.8)))*21567.);
-      vec2 u=abs(fract(a)-.5);
-      float win=step(u.x,.275)*step(u.y,.32)*step(.58,b)*step(r.y,.34);
-      vec3 col=mix(vec3(.16,.21,.26),vec3(.56,.69,.8),smoothstep(-.3,.4,r.y));
-      col+=vec3(.46,.28,.14)*win;
-      gl_FragColor=vec4(col,f+.069*win+night*.04);
+      float f=.068+.31*pow(1.-facing,3.);
+      vec2 uv=vec2(atan(r.x,r.z)*.63662+.5,.31+r.y*.95);
+      vec3 city=texture2D(street,uv).rgb;
+      vec3 col=.09+sqrt(city)*.98;
+      float glow=smoothstep(.48,1.,city.g);
+      gl_FragColor=vec4(col,f+.063*glow+night*.11);
     }`
 });
 const roof=new T.Group(),front=new T.Group(),side=new T.Group(),building=new T.Group();
@@ -122,6 +129,16 @@ bs(building,concrete,0,-.29,0,49,.22,45);
 bs(building,iron,0,-.1,0,8.45,.18,5.7);
 bs(building,brick,0,2.1,-2.84,8.4,4.4,.26);
 bs(building,plaster,-4.13,2,0,.28,4,5.6);
+// Framed prints give the return wall relief and a sense of scale from the side.
+const prints=[54,67,69].map(id=>new T.MeshBasicMaterial({map:imageMap(R.outside[id],1,1)}));
+for(let i=0;i<3;i++){
+  const z=(i-1)*1.63;
+  bs(building,iron,-3.948,2.09,z,.082,1.035,1.37);
+  bs(building,ivory,-3.90,2.09,z,.025,.976,1.308);
+  flat(building,prints[i],-3.884,2.09,z,1.144,.757,Math.PI/2);
+  bs(building,brass,-3.88,2.74,z,.17,.05,.61);
+  bs(building,warm,-3.842,2.709,z,.07,.018,.54)
+}
 flat(building,rear,0,1.89,-2.697,8.0,3.78);
 for(let i=0;i<13;i++){
   bs(building,trim,-3.955,.53,-2.55+i*.425,.04,1.05,.031)
@@ -179,26 +196,27 @@ function power(){
   sky.intensity=lights?1.62:.31;sun.intensity=lights?1.73:.25;
   sky.color.set(lights?0xffebcf:0x8ba5e3);warm.color.set(lights?0xffdca4:0x363334);
   rear.color.set(lights?0xffffff:0x354061);
+  for(const p of prints)p.color.set(lights?0xe1d3bd:0x353d57);
   sign.color.set(lights?0xffffff:0x9a9fc7);
   for(const l of spots)l.intensity=lights?10.3:0;
-  glass.uniforms.night.value=+!lights;plateTime=-1
+  glass.uniforms.night.value=+!lights;plateTime=-1;invalidate()
 }
 // The tables and seats occupy two furnishing strips. No obstacle can overlap
 // the 1.36 m central aisle even when a mesh has an unusual local origin.
 const size={bar:2.33,cafe:.99,chair:1,desk:1.22,shelf:2.35,seat:1.09,sofa:.88,
  coat:1.86,bench:.58,fold:.78,table:.78,counter:1.02,low:.46,plant:1.18,lamp:.92};
 const layouts=[
-'cafe plant bar fold','table cafe plant coat','counter coat shelf plant','cafe counter shelf coat',
+'cafe plant table fold','table cafe plant coat','counter coat shelf plant','cafe counter shelf coat',
 'fold table bar plant','plant bench shelf plant','seat low shelf shelf','bench plant shelf coat',
 'seat bench plant coat','low seat shelf shelf','plant coat shelf coat','desk plant shelf seat',
-'low seat plant coat','table chair shelf plant','seat low plant coat','seat low plant fold',
+'low seat sofa coat','table chair shelf plant','seat low plant coat','seat low sofa fold',
 'table plant shelf fold','bench plant shelf table','desk chair shelf plant','desk seat plant coat',
 'bench seat plant coat','desk desk shelf plant','seat low desk plant','bench fold plant fold',
 'table fold plant bar','fold table bar shelf','cafe plant bar fold','shelf bench shelf shelf',
 'cafe table plant coat','table fold bar fold','table bench shelf shelf','bench plant shelf shelf',
 'coat bench coat shelf','counter plant shelf shelf','bench fold shelf table','low bench shelf shelf',
 'plant bench plant coat','bench plant plant bench','seat low plant coat','bench plant plant bench',
-'bench fold plant bench','plant bench plant coat','seat low plant coat','low seat plant plant',
+'bench fold plant bench','plant bench plant coat','seat low sofa coat','low seat sofa plant',
 'cafe table fold plant','bench plant plant plant','seat low shelf plant','table fold shelf bench',
 'plant bench seat coat','shelf plant shelf counter'];
 function put(group,asset,name,x,z,yaw,idx){
@@ -225,31 +243,72 @@ for(let i=0;i<4;i++){
 }
 bs(fan,iron,0,.26,0,.064,.58,.064);
 const hub=new T.Mesh(new T.CylinderGeometry(.18,.13,.16,24),brass);fan.add(hub);
+const paper=surface(0xd9985b),ink=surface(0x63311f);
+function shopperBag(parent){
+  const bag=new T.Group();parent.add(bag);
+  bs(bag,paper,-.022,-.30,0,.15,.307,.306,true);
+  bs(bag,ink,-.022,-.44,0,.153,.022,.308);
+  for(const side of [-1,1]){
+    bs(bag,ink,-.022+side*.076,-.31,0,.003,.064,.064).rotation.x=.7854;
+    for(const end of [-1,1]){
+      const cord=bs(bag,ink,-.012+side*.028,-.107,end*.044,.009,.135,.009);
+      cord.rotation.z=side*.36;cord.rotation.x=-end*.51
+    }
+  }
+  bs(bag,ink,0,-.052,0,.028,.014,.034);
+  return bag
+}
 function inhabit(gltf,parent){
   const actor=gltf.scene;
   const mixer=new T.AnimationMixer(actor);
   const action=n=>mixer.clipAction(gltf.animations.find(c=>c.name===n)).play();
   const walk=action('andar'),idle=action('parado');
+  const gestures={wave:action('acenar'),point:action('apontar'),cheer:action('comemorar')};
+  for(const pose of Object.values(gestures))pose.setEffectiveWeight(0);
+  walk.setEffectiveWeight(0);
   mixer.update(0);actor.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(actor,true),k=1.75/(bounds.max.y-bounds.min.y);
   const people=new T.Group();people.add(actor);people.scale.setScalar(k);parent.add(people);
   people.position.y=-bounds.min.y*k;
   const ground=foot(parent,0,0,1.18,.56);
-  return {people,mixer,walk,idle,ground,contactBox:new T.Box3()}
+  return {people,mixer,walk,idle,gestures,ground,hand:actor.getObjectByName('Mao_D'),
+    bag:shopperBag(parent),contactBox:new T.Box3()}
 }
-function walkBy(a,time){
+function walkBy(a,time,act=activity){
   const half=7.45,u=time%(2*half),sign=u<half?1:-1,m=u%half;
-  const d=clamp(m/5.75),offset=clamp((m-5.75)/(half-5.75));
+  const offset=clamp((m-5.75)/(half-5.75));
   const v0=.38,settle=x=>x<=0?0:x<v0?x*x/(2*v0):x-v0/2;
   const dst=settle(m)-settle(m-5.37);
-  const x=sign*(-2.65+5.3*dst/5.37),walking=clamp(m/v0)*clamp((5.75-m)/v0);
-  a.people.visible=occupants;a.ground.visible=occupants;
-  a.people.position.x=x;a.people.rotation.y=sign*(Math.PI*.5+Math.PI*smooth(offset));
+  let x=sign*(-2.65+5.3*dst/5.37),walking=clamp(m/v0)*clamp((5.75-m)/v0);
+  let yaw=sign*(Math.PI*.5+Math.PI*smooth(offset));
+  const gesture=a.gestures[act];
+  if(act==='browse'){
+    // Cross, slow to a stop, turn to inspect the rear display, then return.
+    const step=Math.min(1,m/4.15);
+    x=sign*1.76*(2*(settle(step*4.15)-settle(step*4.15-3.77))/3.77-1);
+    walking=clamp(m/v0)*clamp((4.15-m)/v0);
+    yaw=sign*(Math.PI*.5+Math.PI*.5*(smooth((m-4)/.74)+smooth((m-6.74)/.71)))
+  }else if(gesture||act==='wait'){
+    x=.15;walking=0;yaw=act==='point'?1.1:act==='wait'?.68:.19
+  }
+  let intensity=0;
+  for(const pose of Object.values(a.gestures)){
+    const duration=pose.getClip().duration,local=time%(duration+3.7);
+    pose.time=Math.min(local,duration);
+    if(pose===gesture)intensity=smooth(local/.25)*smooth((duration-local)/.25);
+    pose.setEffectiveWeight(pose===gesture?intensity:0)
+  }
+  a.people.visible=occupants;a.ground.visible=occupants;a.bag.visible=occupants&&act==='shop';
+  a.people.position.x=x;a.people.rotation.y=yaw;
   a.ground.position.x=x;
   a.walk.time=frac(time*.94);a.idle.time=time%3.2;
-  a.walk.setEffectiveWeight(walking);a.idle.setEffectiveWeight(1-walking);a.mixer.update(0);a.people.updateMatrixWorld(true);
+  a.walk.setEffectiveWeight(walking);a.idle.setEffectiveWeight(1-walking-intensity);a.mixer.update(0);a.people.updateMatrixWorld(true);
   const feet=a.contactBox.setFromObject(a.people,true).min.y;
-  a.people.position.y+=.004-feet;a.people.updateMatrixWorld(true)
+  a.people.position.y+=.004-feet;a.people.updateMatrixWorld(true);
+  if(a.bag.visible){
+    a.hand.getWorldPosition(a.bag.position);
+    a.bag.rotation.set(.093*walking*sin(time*.94*TAU),yaw,0,'YXZ')
+  }
 }
 
 function backgroundImage(id){
@@ -292,7 +351,7 @@ function build(s,materials,image){
   }
   for(let x of [-2.08,2.08])addLamp(group,materials.lamp,x,1.5);
   let person=inhabit(materials[s.id%2?'gray':'lilac'],group);
-  return {space:s,group,image,person,boxes}
+  return {space:s,group,image,person,boxes,animatedWall:s.effects.some(e=>e!=='fan'&&e!=='dust')}
 }
 let timer;
 function tip(str,period=3000){
@@ -321,15 +380,19 @@ choose.onchange=()=>change(+choose.value);
 get('newer').onclick=()=>change((pick+1)%50);
 get('older').onclick=()=>change((pick+49)%50);
 const toggle=(k,v)=>get(k).setAttribute('aria-pressed',v);
-get('occupant').onclick=()=>{occupants=!occupants;toggle('occupant',occupants)};
+get('occupant').onclick=()=>{occupants=!occupants;toggle('occupant',occupants);invalidate()};
+get('action3d').onchange=e=>{
+  activity=e.target.value;occupants=true;toggle('occupant',true);invalidate()
+};
 get('power').onclick=()=>{lights=!lights;toggle('power',lights);power()};
 function pause(){get('freeze').textContent=paused?'Play':'Pause'}pause();
-get('freeze').onclick=()=>{paused=!paused;pause()};
+get('freeze').onclick=()=>{paused=!paused;pause();resize()};
 get('expand').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await host.requestFullscreen()}
  catch{tip('Fullscreen is unavailable in this browser')}
 };
 let mode=paused?'corner':'orbit',angle=.67,target=.67,height=1.83,targetHeight=1.83,zoom=1,targetZoom=1,drag=null,inside=0,phase=0;
+let renderScale=1,slowCount=0,fastCount=0,rendered=false;
 const controls=[...get('cameras').children];
 function presetMode(name){
   mode=name;
@@ -338,7 +401,12 @@ function presetMode(name){
   if(name==='orbit'){phase=Math.asin(clamp((angle-.77)/.762,-1,1))}
   else target=({front:0,corner:.72,side:Math.PI/2,inside:0})[name];
   targetHeight=name==='inside'?1.56:1.83;
-  targetZoom=1
+  targetZoom=1;
+  // Paused comparisons should land on the same pose in one frame.
+  if(paused||renderScale<.72){
+    height=targetHeight;zoom=targetZoom;angle=target;inside=+(name==='inside')
+  }
+  invalidate()
 }
 controls.forEach(b=>b.onclick=()=>presetMode(b.dataset.view));
 presetMode(mode);
@@ -355,23 +423,39 @@ world.addEventListener('wheel',e=>{
   e.preventDefault();targetZoom=clamp(targetZoom*Math.exp(.0011*e.deltaY),.62,1.34)
 },{passive:false});
 document.addEventListener('keydown',e=>{
-  if(e.target===choose||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.target===choose||e.target===get('action3d')||e.ctrlKey||e.altKey||e.metaKey)return;
   let btn={ArrowLeft:'older',ArrowRight:'newer',' ':'freeze',p:'occupant',l:'power',f:'expand'}[e.key];
   if(btn){e.preventDefault();get(btn).click()}
 });
 function resize(){
   const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45,1600/w,1100/h));
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+  renderer.setPixelRatio((paused?1:renderScale)*Math.min(devicePixelRatio,1.35,1600/w,1100/h));
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();invalidate()
 }
 new ResizeObserver(resize).observe(host);resize();
+function adapt(elapsed){
+  slowCount=elapsed>52?slowCount+1:0;
+  fastCount=elapsed<25?fastCount+1:0;
+  if(slowCount>=6&&renderScale>.55||slowCount>=2&&elapsed>240&&renderScale>.55){
+    renderScale=elapsed>120?.55:Math.max(.55,renderScale-.15)
+  }else if(fastCount>=160&&renderScale<1)renderScale=Math.min(1,renderScale+.15);
+  else return;
+  fastCount=slowCount=0;resize()
+}
+renderer.shadowMap.autoUpdate=false;
+document.addEventListener('visibilitychange',()=>{last=0;rendered=false;invalidate()});
 function update(now){
   requestAnimationFrame(update);
   if(document.hidden||now-last<16)return;
-  const dt=Math.min(.06,(now-last)*.001);last=now;
+  const elapsed=last?now-last:16.67,dt=Math.min(.14,elapsed*.001);last=now;
+  if(!active)return;
   if(!paused)t+=dt;
   if(mode==='orbit'&&!paused){phase+=dt*.245;target=.77+.762*sin(phase)}
-  const u=1-Math.exp(-dt*(drag?18:6));
+  const moving=Math.abs(angle-target)+Math.abs(height-targetHeight)+Math.abs(zoom-targetZoom)+Math.abs(inside-(mode==='inside'?1:0))>.0002;
+  const animated=!paused&&(occupants||mode==='orbit'||lights&&(active.animatedWall||fan.visible));
+  if(!moving&&!dirty&&!animated){rendered=false;return}
+  if(rendered&&animated&&!paused)adapt(elapsed);
+  const u=elapsed>220?1:1-Math.exp(-elapsed*.001*(drag?24:10));
   angle=mix(angle,target,u);height=mix(height,targetHeight,u);zoom=mix(zoom,targetZoom,u);
   inside=mix(inside,mode==='inside'?1:0,u);
   let distance=(9.7+.6*sin(2*angle)-1.24*sin(angle)**4)*Math.max(1,1.23/camera.aspect);
@@ -380,12 +464,11 @@ function update(now){
   camera.lookAt(0,1.55,-1.05*inside);
   camera.fov=mix(38,68,inside);camera.updateProjectionMatrix();
   front.visible=inside<.18;roof.visible=height<3.96;side.visible=inside<.65||angle<.1;
-  if(active){
-    refreshDetail();
-    walkBy(active.person,t+1.45+active.space.id*.82);
-    if(lights&&!paused)fan.rotation.y+=dt*3.3;
-    renderer.render(scene,camera)
-  }
+  refreshDetail();
+  if(dirty||occupants&&!paused)walkBy(active.person,t+1.45+active.space.id*.82);
+  if(lights&&!paused)fan.rotation.y+=dt*3.3;
+  renderer.shadowMap.needsUpdate=dirty||occupants&&!paused;
+  renderer.render(scene,camera);dirty=false;rendered=true
 }
 change(pick);requestAnimationFrame(update)
 })(window.ParallaxRoom,window.THREE);

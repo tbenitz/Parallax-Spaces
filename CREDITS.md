@@ -2,7 +2,7 @@
 
 [Three.js r160](https://github.com/mrdoob/three.js/tree/r160) and GLTFLoader use the [MIT license](vendor/THREE-LICENSE.txt). The loader is adapted for a local classic script and the bundled triangle meshes.
 
-The furniture and character models below are CC0 assets from [Game-Assets](https://github.com/tbenitz/Game-Assets). Each is packaged as a compressed local GLB. The two rigged characters include the original walking and idle clips.
+The furniture and character models below are CC0 assets from [Game-Assets](https://github.com/tbenitz/Game-Assets). Each is packaged as a compressed local GLB. The two rigged characters include the original walking, idle and gesture clips.
 
 - [Carved Tufted Leather Sofa](https://mint.gg/free-3d-models/carved-tufted-leather-sofa) by Poly Haven
 - [Distressed Wooden Shelf](https://mint.gg/free-3d-models/distressed-wooden-shelf) by Poly Haven
