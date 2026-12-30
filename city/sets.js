@@ -103,7 +103,35 @@ function layout(id){
    solid(0x221e30,0,6.1,-2,11.6,.31,5.57);
    for(let x of [-5.26,5.26]){for(let z of [-4.45,.51])column(0x888294,x,.43,z,.18,5.75);
     for(let i=0;i<4;i++)solid(0x141321,x*.89,.56+i*.84,-.14,.91,.8,.94)}
-   for(let j=0;j<10;j++)column(j%2?0xff82ba:0x52ccff,j-4.5,5.79,.23,.31,.29);break;
+   // A drum riser, hardware, floor monitors and backline. The soloist has
+   // the front metre of the deck clear between x = -1.5 and x = 1.5.
+   solid(0x18171e,0,.51,-2.72,3.38,.28,2.21);
+   solid(0xa24069,0,.76,-1.61,3.38,.035,.025);
+   for(let i=-1;i<2;i++){
+    let x=.55*i,z=-2.52+.15*i;
+    column(0xb9b2a2,x,.79,z,.04,.47);
+    column(0xaaa39c,x,1.21,z,.51,.38);
+    column(0x752741,x,1.25,z,.522,.29);
+    column(0xe1e0c8,x,1.58,z,.484,.023);
+   }
+   for(let sign of [-1,1]){
+    let x=1.04*sign;
+    column(0x8d8a94,x,.79,-2.33,.035,1.31);
+    column(0xc6994b,x,1.94+sign*.07,-2.33,.61,.027);
+    column(0xdab967,x,1.965+sign*.07,-2.33,.168,.049);
+    solid(0x10111a,sign*3,.52,-2.89,1.28,1.42,.84);
+    solid(0x332735,sign*3,.58,-2.458,1.15,1.18,.035);
+    solid(0x877265,sign*3,1.81,-2.458,1.14,.06,.035);
+    solid(0x181521,sign*2.6,.52,.2,1.15,.41,.55,-sign*.22);
+    for(let i=0;i<4;i++){
+     solid(0x262134,sign*4.68,.62+i*.84,.334,.76,.62,.022)
+    }
+   }
+   for(let j=0;j<10;j++){
+     column(0x302b3a,j-4.5,5.78,.23,.38,.33);
+     column(j%2?0xff82ba:0x52ccff,j-4.5,5.725,.23,.31,.06)
+   }
+   break;
   case 53: stand(-4.6,-.4,3.68,0xdf8742);stand(0,-2,4.07,0x557455);stand(4.53,-.5,3.9,0xbc6043);grove(6,-5,6);break;
   case 54: pool(0,-4,14,4.5);rail(0,-1.69,14);pine(-5,.05,6);pine(5,-.25,7);bench(-2,0);lamp(2,0);break;
   case 55:pool(0,-2.7,10,4);for(let x of [-5,5])grove(x,-2,6.7,0xffddeb);
@@ -147,7 +175,7 @@ function layout(id){
       solid(0xa38362,x+m,1.21,zz-.147,.641,1.18,.025);
       solid(0x292629,x+m,1.78,zz-.166,.641,.04,.025)
      }
-     solid(0x3a3232,x,2.91,zz,2,.14,.94);
+     solid(0x3a3232,x,2.91,zz-.31,2,.14,.94);
      solid(0xffbb68,x,2.85,zz-.32,1.33,.08,.08);
      solid(0x726c67,x,top,-3.41,1.52,.61,1.6)
    }

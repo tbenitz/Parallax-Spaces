@@ -139,7 +139,7 @@ const queue=[],cache=new Map();let pending=0;
 function pump(){
  while(queue.length&&pending<3){
   let q=queue.shift();pending++;
-  fetch('city/views/'+q.id+'.webp?v=2').then(r=>{if(!r.ok)throw Error('capture '+q.id);return r.blob()})
+  fetch('city/views/'+q.id+'.webp?v=4').then(r=>{if(!r.ok)throw Error('capture '+q.id);return r.blob()})
    .then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
     const t=new THREE.Texture(img);
     t.generateMipmaps=t.flipY=false;t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;

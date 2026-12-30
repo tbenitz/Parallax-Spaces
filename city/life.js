@@ -111,6 +111,47 @@ function freeLayer(l){
  if(!l)return;
  l.tex.dispose();l.n.material.dispose();l.n.removeFromParent()
 }
+// A small shared atlas keeps the concert audience animated from both sides.
+// Each person has their own ground position, so the rows separate as you orbit.
+function audience(p,t,show){
+ if(!show){if(p.crowd)p.crowd.root.visible=false;return}
+ if(!p.crowd){
+   const root=group(p.g),guests=[],tex=drawTexture(512,448,()=>{});
+   tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;tex.anisotropy=1;
+   const mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:.42,color:0xb4a6c2});
+   const frames=Array.from({length:8},(_,k)=>{
+     const geo=sheet.clone(),uv=geo.attributes.uv;
+     for(let i=0;i<4;i++)uv.setXY(i,(k%4+uv.getX(i))/4,1-((k>>2)+1-uv.getY(i))/2);
+     return geo
+   });
+   for(let i=0;i<20;i++){
+     const k=(i*5+(i>>3))%8;
+     const x=(i%7-3)*1.31+(rand(i+5)-.5)*.47;
+     const z=3.33+.18*rand(i+86)+Math.floor(i/7)*1.36-.052*x*x;
+     const h=2.02+rand(i+43)*.32;
+     const n=mesh(root,frames[k],mat,x,h*.483,z,h*128/224,h,1);
+     shadow(root,x,z,.99,.6,.022);guests.push(n)
+   }
+   p.crowd={root,guests,tex,last:-1}
+ }
+ const c=p.crowd;c.root.visible=true;
+ if(t-c.last>.108||dirty){
+   const saved=ctx;ctx=c.tex.image.getContext('2d');ctx.clearRect(0,0,512,448);
+   for(let k=0;k<8;k++){
+     ctx.save();ctx.translate(64+128*(k%4),220+224*(k>>2));
+     const act=['photo','drink','browse','text','browse','photo','drink','browse'][k];
+     performer(act,t*1.23+k*1.4,0,0,176,k,k%2?1:-1,0,0);
+     ctx.restore()
+   }
+   ctx=saved;c.last=t;c.tex.needsUpdate=true
+ }
+ for(const [i,n] of c.guests.entries()){
+   const a=Math.atan2(cam.position.x-p.x-n.position.x,cam.position.z-p.z-n.position.z);
+   n.rotation.y=a;
+   n.rotation.z=.037*sin(t*3.6+i*2);
+   n.scale.x=Math.abs(n.scale.x)*(cos(a)<0?-1:1)
+ }
+}
 function animate(p,t,focused){
  const s=p.s,id=p.id,act=focused?settings.act:'mix',out=p.out;
  const lights=settings.lights,people=settings.people;
@@ -118,7 +159,9 @@ function animate(p,t,focused){
  let stamp=t+id*9.76;t+=2.71+frac(id*.37)*3;
  const dt=focused?1/27:1/13;
  let key=act+lights+people;
- if(!dirty&&p.key===key&&t-p.last<dt)return;
+ const concert=id===52&&(act==='mix'||act==='crowd');
+ if(id===52)audience(p,t,people&&concert);
+ if(!dirty&&settings.playing&&p.key===key&&t-p.last<dt)return;
  p.key=key;p.last=t;
  const old=ctx;
  if(!p.fx)p.fx=layer(p,'fx',640,422,out?14:8,out?8:4,out?4:2,out?-.1:-2.76);
@@ -145,7 +188,7 @@ function animate(p,t,focused){
  if(!p.fig)p.fig=layer(p,'fig',512,320,4,2.5,1.23,lane);
  const f=p.fig;ctx=f.g;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,512,320);
  const duration=out?11:10,seq=Math.floor(t/duration),time=t%duration;
- const action=s.actions.includes(act)?act:s.actions[(seq+id)%s.actions.length];
+ const action=concert?'guitar':s.actions.includes(act)?act:s.actions[(seq+id)%s.actions.length];
  const vehicle=action==='cab'||action==='drive';
  f.n.visible=act!=='still'&&(people||vehicle);
  if(f.n.visible){
@@ -165,9 +208,9 @@ function animate(p,t,focused){
   if(stationary)progress=.5;
   const length=out?(vehicle?13:11):5.25;
   const x=dir*length*(progress-.5);
-  const heading=cam.position.clone().sub(transformPoint(p,x,.14,lane)),yaw=Math.atan2(heading.x,heading.z)-p.a;
+  const heading=cam.position.clone().sub(transformPoint(p,x,.14,action==='guitar'?-.45:lane)),yaw=Math.atan2(heading.x,heading.z)-p.a;
   const opacity=Math.min(smooth(time/.32),smooth((duration-time)/.45));
-  f.n.material.opacity=opacity*(rapid?Math.min(smooth(progress/.085),smooth((1-progress)/.085)):1);
+  f.n.material.opacity=concert?1:opacity*(rapid?Math.min(smooth(progress/.085),smooth((1-progress)/.085)):1);
   f.n.position.set(x,action==='guitar'?1.75:1.238,action==='guitar'?-.45:lane);
   
   // Keep broad props on their reserved path when the camera moves to the side.
@@ -182,7 +225,7 @@ function animate(p,t,focused){
   }else{
    ctx.setTransform(scale,0,0,scale,256,316);
    const direction=dir*(cos(yaw)<0?-1:1);
-   performer(action,stamp,action==='dog'?-direction*40:0,0,174,(seq+id*3)%8,direction,length*progress*100,stationary?0:stride)
+   performer(action,stamp,action==='dog'?-direction*40:0,0,174,concert?4:(seq+id*3)%8,direction,length*progress*100,stationary?0:stride)
   }
   f.tex.needsUpdate=true
  }
@@ -212,7 +255,7 @@ function update(){
    if(p.rear)p.rear.material.color.setHex(settings.lights?0xfff7ef:0x465073);
    p.sign.color.setHex(settings.lights?0xffffff:0x666679);
    if(d<42&&animations++<7)animate(p,clock2,focused);
-   else if(p.fig){freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
+   else if(p.fig){if(p.crowd)p.crowd.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
    p.display=use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)

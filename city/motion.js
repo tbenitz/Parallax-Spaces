@@ -2,7 +2,7 @@
 const StreetLife=(()=>{
  const cars=[],scenery=group(world),lamps=[],trees=[];
  const patch=new T.MeshBasicMaterial({map:soft,color:0xffaf6a,opacity:.34,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
- const hints=picture('city/far.webp?v=2');
+ const hints=picture('city/far.webp?v=4');
  for(let p of places)if(p.out){
    let mat=new T.MeshBasicMaterial({map:hints,alphaTest:.39});
    p.far=panel(p.g,mat,0,4,0,22,15.714);

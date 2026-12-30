@@ -1,5 +1,9 @@
 # Parallax Spaces
 
+**[Explore Parallax City V2](https://tbenitz.github.io/Parallax-Spaces/city.html)** · [Controls, rendering and baking guide](CITY.md)
+
+Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Try the rendering options in Scene controls to compare baked depth views with the close-up meshes.
+
 **[Open the shared 3D rooms](https://tbenitz.github.io/Parallax-Spaces/room.html)** · [Asset credits](CREDITS.md)
 
 Choose a room in the top menu, then try **Front**, **Corner**, **Side** or **Inside**. Drag to orbit around two connected panes and scroll to zoom. Both panes look into the same Three.js scene. The floor, walls, ceiling, furniture, lights, fan and pedestrian have 3D positions. The 50 interiors share a collection of 3D models and use the original scene art for the distant wall. The activity menu offers walking, shopping with a bag, browsing, waving, pointing, cheering and waiting. Only the selected room loads its models. Paused scenes stop drawing once the camera settles. Slower devices automatically scale down the drawing resolution. The separate gallery retains the wider activity collection and outdoor spaces.
