@@ -1,5 +1,9 @@
 # Parallax Spaces
 
+**[Open the shared 3D rooms](https://tbenitz.github.io/Parallax-Spaces/room.html)** · [Asset credits](CREDITS.md)
+
+Choose a room in the top menu, then try **Front**, **Corner**, **Side** or **Inside**. Drag to orbit around two connected panes and scroll to zoom. Both panes look into the same Three.js scene. The floor, walls, ceiling, furniture, lights, fan and pedestrian have 3D positions. The 50 interiors share a collection of 3D models and use the original scene art for the distant wall. The pedestrian uses two animation clips, walking and idling. The separate gallery retains the wider activity collection and outdoor spaces.
+
 A browser gallery of 50 interiors and 20 outdoor locations. The [gallery](https://tbenitz.github.io/Parallax-Spaces/) shows one animated scene at a time. The [façade](https://tbenitz.github.io/Parallax-Spaces/wall.html) puts nine interiors on one building and runs them from a shared clock. Two windows have people and two are dark. On narrow screens, it shows eight windows.
 
 ## Open it
@@ -42,7 +46,7 @@ requestAnimationFrame(render)
 
 `ParallaxSpaces.list` includes each scene's available activity keys. Pass `visible: false` to skip a draw or `distant: true` to cache a static view. For a large city, allocate canvases only for nearby visible windows. Use the atlas in `art/index.webp` for small distant windows. It has seven columns and ten rows in catalog order.
 
-## Art and motion
+## Gallery art and motion
 
 The renderer uses original AI-generated location artwork, costume and portrait textures, vehicle cutouts and foreground props. It layers those assets with a procedural jointed cast, localized effects, glass and stationary frames. The rooms are 2.5D views with limited camera travel. Lighting changes use color grading and effects. Some light and shadow detail is baked into the artwork.
 

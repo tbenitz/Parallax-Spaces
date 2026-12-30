@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D rooms · Parallax Spaces</title>
+<link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<style>
+:root{color-scheme:light}body{background:#17181c}
+.brand,.backLink{text-decoration:none;color:inherit}
+#rooms{display:flex;align-items:center;border-radius:12px;gap:4px;background:#f5f4f1;padding:3px}
+#rooms button{font:22px sans-serif;width:32px;height:34px}#rooms select{font-weight:600;padding:5px 10px;max-width:39vw}
+#place{flex:1;position:relative;min-height:0;isolation:isolate}
+#world{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#world:active{cursor:grabbing}
+#place:after{content:"";position:absolute;inset:0;background:linear-gradient(#0003,transparent 19%,transparent 68%,#0007);pointer-events:none}
+#notice{position:absolute;top:4%;left:50%;transform:translateX(-50%);color:white;background:#131415c9;padding:9px 17px;border-radius:30px;z-index:3;text-align:center;white-space:nowrap}
+#notice:empty{display:none}
+#notice a{color:white}
+#dock{position:absolute;z-index:1;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:99%;flex-wrap:wrap}
+.strip{display:flex;background:#131415cf;backdrop-filter:blur(12px);padding:5px;gap:2px;border:1px solid #ffffff2a;border-radius:14px;color:white}
+.strip button{font-size:13px;min-height:36px;padding:0 12px;white-space:nowrap}
+.strip button:hover{background:#ffffff20}.strip button[aria-pressed=true]{background:#f9f7ef;color:#272521}
+#switches button[aria-pressed=true]{background:#ffffff1a;color:white}
+#switches button[aria-pressed=true]:before{content:'';width:6px;height:6px;border-radius:50%;background:#ff7940}
+#exit{font-size:14px;font-weight:600}
+#fail{position:absolute;top:38%;left:50%;transform:translateX(-50%);color:white;text-align:center;z-index:3}
+#fail a{color:white}
+@media(max-width:800px){.brand{font-size:0;gap:0}#rooms button{width:24px}#rooms select{padding:5px 2px;max-width:42vw}#exit{font-size:13px}.strip button{padding:0 8px;font-size:12px}#notice{font-size:12px}#dock{gap:5px;bottom:10px}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="mark.svg" alt="" width="34" height="34">Parallax Spaces</a>
+<div id="rooms"><button aria-label="Previous room" id="older">‹</button><select aria-label="Choose room" id="choose"></select><button aria-label="Next room" id="newer">›</button></div>
+<a class="backLink" id="exit" href="index.html">← Gallery</a>
+</header>
+<div id="place">
+<canvas id="world" aria-label="3D interior. Drag to orbit and scroll to zoom."></canvas>
+<div id="notice">Loading room…</div><div id="fail"></div>
+<div id="dock">
+<div class="strip" id="cameras"><button data-view="orbit">Orbit</button><button data-view="front">Front</button><button data-view="corner">Corner</button><button data-view="side">Side</button><button data-view="inside">Inside</button></div>
+<div class="strip" id="switches"><button id="occupant" aria-pressed="true">People</button><button id="power" aria-pressed="true">Lights</button><button id="freeze">Pause</button><button id="expand" title="Fullscreen" aria-label="Fullscreen">⛶</button></div>
+</div>
+</div>
+<script src="catalog.js"></script><script src="cast.js?v=2"></script><script src="scene.js?v=2"></script>
+<script src="vendor/three.min.js"></script><script src="vendor/GLTFLoader.js"></script>
+<script>window.ParallaxRoom={}</script><script src="room/surfaces.js"></script><script src="room/stone.js"></script>
+<script src="room.js"></script>
+</body></html>

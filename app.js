@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const icons={
+  cube:'M12 2L3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
   search:'M16 16l5 5 M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 1 0 15 0',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',shuffle:'M3 5h2c6 0 8 14 14 14h2m-3-3 3 3-3 3M3 19h2q3 0 5-4m4-6q2-4 5-4h2m-3-3 3 3-3 3',
   keyboard:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
@@ -109,6 +110,7 @@ preset.onchange=()=>{
   else if(SPACES[state.id].actions.includes(state.mode)||state.mode==='mix')state.people=true;
   sync()
 };
+$('depth').onclick=()=>{location.href='room.html?scene='+(state.id<50?state.id+1:1)};
 $('wall').onclick=()=>{location.href='wall.html?scene='+(state.id+1)};
 $('play').onclick=()=>{state.playing=!state.playing;sync()};
 for(let k of ['auto','people','lights'])$(k).onclick=()=>{
