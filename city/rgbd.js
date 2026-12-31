@@ -18,7 +18,7 @@ const fragmentShader=`
 uniform sampler2D atlas;
 uniform float kind,lum,debugDepth;
 uniform vec2 span,primary,secondary;
-vec2 tile;
+vec2 tile=vec2(0.);
 uniform mat3 alignCapture,alternate;
 uniform mat4 projectionMatrix;
 varying vec3 p,eye;
@@ -77,6 +77,101 @@ vec4 resolveView(mat3 rotation){
  if(z>=-.05)return vec4(0.);
  return vec4(rgb,-z);
 }
+#ifdef WINDOW_QUAD
+uniform sampler2D backMap,sideMap,groundMap,actorMap,effectMap,reflectionMap;
+uniform vec4 actor; // x, z, cosine and sine of local yaw
+uniform vec2 activeLayers;
+uniform float roomIndex,wallHeight,hasField;
+uniform vec3 faceNormal;
+vec3 displayRGB(vec3 c){
+ return max(1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,vec3(0.));
+}
+vec4 overlay(sampler2D tex,vec2 uv){
+ if(any(greaterThan(abs(uv-.5),vec2(.5))))return vec4(0.);
+ vec4 a=texture2D(tex,uv);
+ return vec4(displayRGB(a.rgb),a.a);
+}
+vec3 wall(bool side,vec2 uv){
+ vec2 b=uv;
+ if(wallHeight>0.)b.y=1.-wallHeight*(1.-uv.y);
+ vec2 s=uv;
+ if(wallHeight==0.){
+   vec2 cell=vec2(mod(roomIndex,10.),9.-floor(roomIndex/10.));
+   b=(cell+(vec2(4.)+uv*vec2(224.,160.))/vec2(232.,168.))*.1;
+   s=b-vec2(0.,.5);
+ }
+ vec3 c=side?texture2D(sideMap,s).rgb:texture2D(backMap,b).rgb;
+ float seam=side?1.-uv.x:uv.x;
+ float ao=(1.-.35*exp(-23.*seam))*(1.-.26*exp(-18.*uv.y))*(1.-.19*exp(-14.*(1.-uv.y)));
+ return displayRGB(c*ao)*(side?vec3(.93,.9,.85):vec3(1.,.97,.94));
+}
+void main(){
+ // Use one shared room space. Ray t=0 is the window and t=-1 the eye.
+ bool side=kind>.5;
+ vec3 rd=p-eye;
+ vec3 ro=side?vec3(4.,p.y+2.,-p.x):vec3(p.x,p.y+2.,2.8);
+ if(side)rd=vec3(rd.z,rd.y,-rd.x);
+ vec3 edge=mix(vec3(-4.,0.,-2.8),vec3(4.,4.,2.8),step(vec3(0.),rd));
+ vec3 t=(edge-ro)/mix(vec3(1.),rd,step(vec3(.00001),abs(rd)));
+ t=mix(vec3(1.e6),t,step(vec3(.00001),abs(rd)));
+ float limit=min(t.x,min(t.y,t.z));
+ vec3 hit=ro+rd*limit;
+ bool exitGlass=(limit==t.x&&rd.x>0.)||(limit==t.z&&rd.z>0.);
+ vec3 c=vec3(.12,.14,.17);
+ if(!exitGlass){
+  if(limit==t.y){
+   vec2 uv=hit.xz/vec2(8.,5.6)+.5;
+   float ao=smoothstep(0.,.13,min(uv.x,uv.y));
+   if(rd.y<0.){
+    c=displayRGB(texture2D(groundMap,uv).rgb)*vec3(.64,.49,.44)*(.61+.39*ao);
+    c*=1.-.25*exp(-2.2*pow(abs(abs(hit.x)-2.17),2.)-3.*pow(abs(abs(hit.z)-1.69),2.));
+   }else{
+    float beam=abs(fract(hit.z/1.2+.5)-.5);
+    c=mix(vec3(.20,.15,.15),vec3(.36,.23,.18),1.-smoothstep(.035,.055,beam));
+    if(beam<.047&&abs(abs(hit.x)-2.8)<.145)c=vec3(1.,.87,.68);
+   }
+  }else{
+   bool end=limit==t.x;
+   vec2 uv=vec2(end?.5-hit.z/5.6:.5+hit.x/8.,hit.y*.25);
+   c=wall(end,clamp(uv,0.,1.));
+   if(activeLayers.y>.5&&!end){
+    vec4 fx=overlay(effectMap,uv);
+    c=mix(c,fx.rgb,fx.a);
+   }
+  }
+ }
+ if(hasField>.5){
+  tile=primary;
+  vec4 item=resolveView(alignCapture);
+  if(item.w==0.&&eye.z<40.){tile=secondary;item=resolveView(alternate);}
+  float at=item.w/max(.001,-vz)-1.;
+  if(item.w>0.&&at>=0.&&at<limit){
+   limit=at;c=item.rgb;exitGlass=false;
+  }
+ }
+ if(activeLayers.x>.5){
+  vec2 n=actor.wz;
+  float den=dot(rd.xz,n);
+  if(abs(den)>.00001){
+   float at=dot(actor.xy-ro.xz,n)/den;
+   if(at>=0.&&at<limit){
+    vec3 q=ro+rd*at;
+    vec2 uv=vec2(dot(q.xz-actor.xy,vec2(actor.z,-actor.w))*.25+.5,(q.y-1.238)/2.5+.5);
+    vec4 person=overlay(actorMap,uv);
+    c=mix(c,person.rgb,person.a);
+    if(person.a>.42)exitGlass=false;
+   }
+  }
+ }
+ if(exitGlass)discard;
+ vec3 ray=normalize(p-eye);
+ vec3 right=vec3(faceNormal.z,0.,-faceNormal.x);
+ vec3 r=ray.x*right+vec3(0.,ray.y,0.)-ray.z*faceNormal;
+ vec3 reflected=texture2D(reflectionMap,vec2(atan(r.x,r.z)*.68,.71-r.y*.88)).rgb;
+ c=mix(c*lum,reflected*.88+vec3(.075,.103,.14),.075+.29*pow(max(0.,1.-abs(ray.z)),3.));
+ gl_FragColor=vec4(mix(c,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
+}
+#else
 void main(){
  tile=primary;
  vec4 a=resolveView(alignCapture);
@@ -92,7 +187,9 @@ void main(){
  color=mix(color,vec3(.35,.37,.48),1.-exp(-.000030*z*z));
  if(debugDepth>.5)color=mix(vec3(.08,.26,.43),vec3(1.,.68,.24),clamp(1.-(-z-eye.z+(kind>1.5?12.:0.))/(kind>1.5?24.:kind>.5?8.:5.6),0.,1.));
  gl_FragColor=vec4(color,1.);
-}`;
+}
+#endif
+`;
 const unit=new THREE.PlaneGeometry(1,1),V=THREE.Vector3;
 function make(kind){
  let w=[8,5.6,22][kind],h=kind===2?15.7142857:4;
@@ -103,6 +200,30 @@ function make(kind){
  pane.position.set(kind===1?4:0,kind===2?4:2,kind===0?2.8:0);
  if(kind===1)pane.rotation.y=Math.PI/2;
  return pane
+}
+// Both shaders share capture uniforms. The quad path renders the whole
+// interior in the aperture, without allocating any indoor furniture meshes.
+function windowPane(pane,room,tex,camera,ground,reflection){
+ if(!pane.capture)pane.capture=pane.material;
+ if(!pane.windowMat){
+   const value=v=>({value:v});
+   const u={...pane.capture.uniforms,roomIndex:value(room.id),groundMap:value(ground),
+    reflectionMap:value(reflection),faceNormal:value(new V()),hasField:value(0),
+    backMap:value(null),sideMap:value(null),actorMap:value(null),effectMap:value(null),
+    actor:value(new THREE.Vector4()),activeLayers:value(new THREE.Vector2()),wallHeight:value(0)};
+   pane.windowMat=new THREE.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader,uniforms:u});
+ }
+ pane.material=pane.windowMat;
+ const u=pane.material.uniforms;
+ set(pane,tex,camera,settings.lights?1:.32,false);
+ pane.getWorldDirection(u.faceNormal.value);
+ u.hasField.value=+!!tex;
+ u.backMap.value=room.rear.material.map;u.sideMap.value=room.side.material.map;
+ u.wallHeight.value=room.detailed?room.s.floor:0;
+ const f=room.fig,e=room.fx;
+ u.actorMap.value=f?.tex||null;u.effectMap.value=e?.tex||null;
+ u.activeLayers.value.set(+!!f?.n.visible,+!!e?.n.visible);
+ if(f)u.actor.value.set(f.n.position.x,f.n.position.z,Math.cos(f.n.rotation.y),Math.sin(f.n.rotation.y));
 }
 const axis=new V(),v=new V(),qc=new THREE.Quaternion(),rot=new THREE.Matrix4(),up=new V(0,1,0),m=new THREE.Matrix4();
 function set(pane,tex,camera,lum,depth){
@@ -157,5 +278,5 @@ function trim(tick){
    a.tex.dispose();a.tex.image.close();cache.delete(id)
  }
 }
-return {make,set,fetchField,trim}
+return {make,set,fetchField,trim,windowPane}
 })();

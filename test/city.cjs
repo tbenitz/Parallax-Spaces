@@ -18,6 +18,20 @@ const {places,go,settings,cam,blocked,selectMode,updateCamera}=runTest;
 (async()=>{
 console.log('places',places.length,places.filter(Boolean).length);
 let count=0;let time=0;let faults=[];
+// Visit every storefront before allowing any indoor mesh requests.
+settings.detail='quad';
+let windows=0;
+for(const p of places.filter(p=>!p.out)){
+ go(p.id);cb(time+=90);await Promise.resolve();cb(time+=90);
+ const draws=[];
+ p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
+ if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
+ if(!draws.every(n=>n.material.uniforms.actorMap.value===p.fig.tex&&n.material.uniforms.effectMap.value===p.fx.tex))throw Error('Unshared layers');
+ windows+=draws.length
+}
+if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');
+console.log(windows,'windows, 2 triangles each. No indoor furniture requested.');
+settings.detail='auto';
 for(let p of places){
  go(p.id);
  if(!p.out&&(!p.side||!p.rear||Math.abs(p.side.rotation.y-Math.PI/2)>.001))throw Error('wall pair '+p.id);

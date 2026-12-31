@@ -2,6 +2,8 @@
 
 **[Explore Parallax City V2](https://tbenitz.github.io/Parallax-Spaces/city.html)** · [Controls, rendering and baking guide](CITY.md)
 
+[Try two triangles per window](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) to see the storefronts without indoor furniture meshes. Drag around the corner to see the same occupant and furniture through both openings.
+
 Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Try the rendering options in Scene controls to compare baked depth views with the close-up meshes.
 
 **[Open the shared 3D rooms](https://tbenitz.github.io/Parallax-Spaces/room.html)** · [Asset credits](CREDITS.md)

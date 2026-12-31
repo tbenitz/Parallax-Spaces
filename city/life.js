@@ -53,12 +53,14 @@ function updateWalls(p,close){
   p.rear.material.color.setHex(settings.lights?0xfff7ef:0x465073);
   p.side.material.color.setHex(settings.lights?0xede4d9:0x3e4768)
 }
+const roomFixtures=group(world);
 function shell(p){
- const g=group(staticGroup,p.x,.14,p.z,p.a),b=architecture.trim;
+ p.layers=group(p.g);
+ const exterior=group(staticGroup,p.x,.14,p.z,p.a),b=architecture.trim;
  const sign=title(p);p.sign=sign;
  for(const side of [false,true]){
   let a=side?Math.PI/2:0,w=side?5.6:8;
-  const f=group(g,side?4:0,0,side?0:2.8,a);
+  const f=group(exterior,side?4:0,0,side?0:2.8,a);
   for(let x of [-w/2,w/2])cuboid(f,b,x,2,.02,.15,4,.18);
   for(let x of [-w*.279,w*.279]){
     cuboid(f,0x251c23,x,2,.03,.049,4,.12);
@@ -68,10 +70,11 @@ function shell(p){
   cuboid(f,0xb08b62,0,.24,.03,w,.035,.27);
   cuboid(f,b,0,3.91,.03,w,.16,.16);
   panel(f,sign,0,4.32,.187,w*.986,.676);
-  const gl=panel(p.g,glassMaterial,side?4.023:0,2,side?0:2.824,w,3.8,a);gl.renderOrder=5;
+  const gl=panel(p.layers,glassMaterial,side?4.023:0,2,side?0:2.824,w,3.8,a);gl.renderOrder=5;
   cuboid(f,hues[p.id%7],0,3.87,.22,w,.12,.55);
   cuboid(f,0xf6c989,0,3.805,.25,w,.017,.24);
  }
+ const g=group(roomFixtures,p.x,.14,p.z,p.a);
  cuboid(g,architecture.brick,-4.051,2,0,.1,4,5.6);
  cuboid(g,architecture.brick,0,2,-2.852,8,4,.1);
  cuboid(g,p.id%3===1?tileMat:timber,0,-.013,0,8,.034,5.6);
@@ -87,8 +90,8 @@ function shell(p){
    for(let x of [-2.8,2.8])cuboid(g,0xffddab,x,3.811,i*1.2,.29,.021,.128)
  }
  const mat=new T.MeshBasicMaterial({map:interiors,vertexColors:true});
- p.rear=panel(p.g,mat,0,2,-2.785,8,4);
- p.side=panel(p.g,mat.clone(),-3.985,2,0,5.6,4,Math.PI/2);
+ p.rear=panel(p.layers,mat,0,2,-2.785,8,4);
+ p.side=panel(p.layers,mat.clone(),-3.985,2,0,5.6,4,Math.PI/2);
  updateWalls(p,false);
 }
 const posters={};
@@ -112,13 +115,14 @@ for(const p of places){
  if(p.out)park(p);else shell(p);
  p.panes=(p.out?[2]:[0,1]).map(k=>{const pane=Fields.make(k);pane.visible=false;p.g.add(pane);return pane});
  p.live=group(p.g);p.live.visible=false;
- p.shadows=group(staticGroup,p.x,.14,p.z,p.a);
+ p.shadows=group(p.out?staticGroup:roomFixtures,p.x,.14,p.z,p.a);
  for(const o of p.items){
   if(o.y>.1||o.h<.07)continue;
   const s=shadow(p.shadows,o.x,o.z,Math.max(.34,o.w*1.53),Math.max(.36,o.d*1.54),.024);
   s.rotation.order='YXZ';s.rotation.y=o.a
  }
 }
+consolidate(roomFixtures);
 function requestSet(p){
  if(!p.loading)p.loading=Promise.all(p.items.map(o=>Models.add(p.live,o,p.id))).then(()=>{
    consolidate(p.live);p.ready=true;redraw()
@@ -128,7 +132,7 @@ function layer(p,k,w,h,width,height,y,z){
  const c=document.createElement('canvas');c.width=w;c.height=h;
  let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;
  const mat=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:T.DoubleSide,alphaTest:.01});
- const piece=panel(p.g,mat,0,y,z,width,height);piece.renderOrder=k==='fig'?3:2;
+ const piece=panel(p.layers||p.g,mat,0,y,z,width,height);piece.renderOrder=k==='fig'?3:2;
  return {tex,c,n:piece,g:c.getContext('2d')}
 }
 function freeLayer(l){
@@ -256,6 +260,7 @@ function animate(p,t,focused){
  ctx=old
 }
 function update(){
+ const quad=settings.detail==='quad';roomFixtures.visible=!quad;
  const sorted=places.slice();
  const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
  for(let p of sorted)p.distance=Math.hypot(cam.position.x-p.x,cam.position.z-p.z,cam.position.y-2);
@@ -266,21 +271,28 @@ function update(){
    if(!p.sphere)p.sphere=new T.Sphere(new V3(p.x,p.out?4:2,p.z),p.out?11:5.6);
    p.g.visible=frustum.intersectsSphere(p.sphere);
    if(!p.out)updateWalls(p,d<21||p.wallPair&&d<29);
+   const windowOnly=quad&&!p.out;
+   if(p.layers)p.layers.visible=!windowOnly;
    if(!p.g.visible)continue;
-   const near=d<(p.out?26:14),want=(settings.detail==='mesh'||settings.detail==='auto'&&near)&&d<43&&hi++<4;
+   const near=d<(p.out?26:14),want=(settings.detail==='mesh'||(settings.detail==='auto'||quad&&p.out)&&near)&&d<43&&hi++<4;
    const focused=p.id===focusId;
    if(want)requestSet(p);
    const use=want&&p.ready;
    p.live.visible=!!use;
    const tex=d<(p.out?70:53)&&!use&&interest++<5?Fields.fetchField(p.id,tick):null;
-   for(let pane of p.panes){
-    pane.visible=!!tex;
-    if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
-   }
    p.sign.color.setHex(settings.lights?0xffffff:0x666679);
    if(d<42&&animations++<7)animate(p,clock2,focused);
    else if(p.fig){if(p.crowd)p.crowd.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
-   p.display=use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
+   for(const pane of p.panes){
+    pane.visible=windowOnly||!!tex;
+    if(windowOnly){
+      Fields.windowPane(pane,p,tex,cam,(p.id%3===1?tileMat:timber).map,glassMaterial.uniforms.street.value)
+    }else{
+      if(pane.capture)pane.material=pane.capture;
+      if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
+    }
+   }
+   p.display=windowOnly?'2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)
 }

@@ -22,6 +22,12 @@ Click the location name for a searchable picker. The map opens with **M**. Amber
 
 On touchscreens select Walk or Fly, steer with the left thumb and drag to turn. Open **Scene controls** to change the activity, adjust resolution, view performance or compare rendering modes. The lights switch affects the featured sites. The skyline keeps its own lighting.
 
+## Two triangles per window
+
+[Open the shader-only storefronts](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) or select **Scene controls → Rendering → 2 triangles per window**. In this mode the front and side apertures each use a single quad. A ray starts at the glass, intersects a shared room box, and samples the corresponding wall, floor or ceiling. Nearby furniture uses the depth captures described below. The shader compares the distance of the live actor against that hit, composites wall effects and adds the glass reflection. If the ray exits the adjacent opening unobstructed, the street beyond is visible.
+
+The 50 corner rooms have 100 apertures, totaling 200 interior triangles before culling. The building frames, signs, towers, streets, vehicles and outdoor lots add their own geometry. Outdoor lots keep adaptive detail. The performance display shows total triangles submitted in the current frame. Pixel shading, texture bandwidth and animation still cost time. The geometry reduction does not predict frame rate. The sky, outer walls and other parts of the scene may dominate the counts. Adaptive remains the default for detailed close-ups.
+
 ## How the captures work
 
 The 35-block district has 50 named corner interiors and 20 outdoor lots. Each is built from the same [layout](city/sets.js) in the offline baker and close-up renderer. Two panes look into one indoor coordinate system. The street-level showcases use baked color and depth for the static objects, with separate walls, actors, shadows and effects. Each of the 50 rooms has two different walls. A matched pair of textures wraps around the back corner inside the glass. Near the camera, both panels switch to full-size textures together. The upper floors and distant stores sample the same pair from a compact atlas. The upper-floor shader intersects the viewing ray with a box to choose the appropriate wall, ceiling or floor.
