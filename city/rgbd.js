@@ -140,7 +140,7 @@ void main(){
  gl_FragColor=vec4(mix(color,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
 }`;
 const detail=new Map();
-function atlas(){return picture('art/room-stacks/district.webp')}
+function atlas(){return picture('art/room-stacks/district.webp?v=24')}
 function windowPane(pane,room){
  if(!pane.capture)pane.capture=pane.material;
  if(!pane.windowMat){
@@ -155,7 +155,7 @@ function windowPane(pane,room){
  const isolated=room.distance===undefined;
  if(isolated||room.distance<19||entry&&room.distance<24){
    if(!entry){
-     const t=loader2.load('art/room-stacks/'+id+'.webp',redraw);
+     const t=loader2.load('art/room-stacks/'+id+'.webp?v=24',redraw);
      t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;
      entry={t};detail.set(id,entry)
    }

@@ -44,7 +44,7 @@ async function bake(id){
    dist.fill(65535);
    for(let j=0;j<N;j++)if(mask[j]===k){dist[j]=0;from[j]=j;queue[tail++]=j}
    while(head<tail){
-     const j=queue[head++],x=j%w,y=j/w,o=4*((Math.floor(k/3)*h+y)*W+(k%3)*w+x);
+     const j=queue[head++],x=j%w,y=Math.floor(j/w),o=4*((Math.floor(k/3)*h+y)*W+(k%3)*w+x);
      const p=from[j]*3;
      sheet[o]=rgb[p];sheet[o+1]=rgb[p+1];sheet[o+2]=rgb[p+2];sheet[o+3]=255;
      if(!k&&dist[j]>4){
@@ -58,6 +58,7 @@ async function bake(id){
      }
    }
  }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(sheet[4*(y*W+x)+3]!==255)throw Error("Incomplete background "+id);
  const image=sharp(sheet,{raw:{width:3*w,height:2*h,channels:4}});
  await image.clone().webp({quality:89,alphaQuality:100}).toFile(folder+id+'.webp');
  return {input:await image.resize(360,160,{fit:'fill'}).png().toBuffer(),left:id%10*360,top:Math.floor(id/10)*160}

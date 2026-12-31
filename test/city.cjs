@@ -54,7 +54,7 @@ for(const p of places.filter(p=>!p.out)){
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
  if(p.rear||p.side||p.shadows||p.fig||p.fx||p.actorTarget||p.props||p.live.visible)throw Error('Indoor overlay '+p.id);
  const [a,b]=draws.map(n=>n.material.uniforms);
- if(a.stack.value!==b.stack.value||a.stack.value.name!=='art/room-stacks/'+p.id+'.webp')throw Error('Missing shared stack '+p.id);
+ if(a.stack.value!==b.stack.value||a.stack.value.name.split('?')[0]!=='art/room-stacks/'+p.id+'.webp')throw Error('Missing shared stack '+p.id);
  if(/resolveView|actorMap|farPhoto|atan\(|sideCrop|groundMap|backMap|sideMap|cards/.test(draws[0].material.fragmentShader))throw Error('Non-stack shader');
  windows+=draws.length
 }
