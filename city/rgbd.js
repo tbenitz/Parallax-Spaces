@@ -147,6 +147,8 @@ vec4 projectPhoto(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,vec2 tile,b
    else rect=vec4(tile.x*24.+(tile.y==4.?120.:0.),36.,24.,10.);
  }
  vec2 res=vec2(textureSize(photos,0));
+ // Hero sheets are 2x the authoring 1280x720 layout. District LODs stay 1x.
+ if(!farView&&res.x>2000.)rect*=2.;
  Line l=makeLine(ro,rd,angles,rect,region,res);
  if(l.rate<.12)return vec4(0.);
  // A ray almost parallel to the capture axis crosses fewer texels.
@@ -184,9 +186,10 @@ vec4 uncovered(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,bool farView){
  float col=rd.x<0.?(rd.z<0.?0.:1.):(rd.z<0.?3.:2.);
  float row=rd.y<0.?1.:0.;
  vec2 res=vec2(textureSize(photos,0));
- Line l=makeLine(ro,rd,vec2(45.+90.*col,mix(-32.,32.,row)),
-                 farView?vec4((col+4.*row)*30.,46.,30.,14.):
-                 vec4(col*320.,480.+row*120.,320.,120.),region,res);
+ vec4 cleanRect=farView?vec4((col+4.*row)*30.,46.,30.,14.):
+                 vec4(col*320.,480.+row*120.,320.,120.);
+ if(!farView&&res.x>2000.)cleanRect*=2.;
+ Line l=makeLine(ro,rd,vec2(45.+90.*col,mix(-32.,32.,row)),cleanRect,region,res);
  float lo=0.,hi=10.6;
  for(int j=0;j<9;j++){
    float t=(lo+hi)*.5;
@@ -329,7 +332,7 @@ function compact(t){
  return t
 }
 function atlas(){
- if(!district)district=compact(loader2.load('art/fields/district.webp?v=29',redraw));
+ if(!district)district=compact(loader2.load('art/fields/district.webp?v=30',redraw));
  return district
 }
 function release(id,e){
@@ -346,14 +349,14 @@ function reserve(id){
    release(...victim)
  }
  const t=compact(new T.Texture()),controller=new AbortController();
- t.name='art/fields/'+id+'.webp?v=29';t.flipY=false;
+ t.name='art/fields/'+id+'.webp?v=30';t.flipY=false;
  const e={t,controller,bindings:new Set(),tick};detail.set(id,e);
  e.ready=fetch(t.name,{signal:controller.signal}).then(r=>{
    if(!r.ok)throw Error('Stack '+id+' HTTP '+r.status);
    return r.blob()
  }).then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
    if(detail.get(id)!==e){img.close();return}
-   if(img.width!==1280||img.height!==720){img.close();throw Error('Unexpected stack size '+id)}
+   if(!((img.width===1280&&img.height===720)||(img.width===2560&&img.height===1440))){img.close();throw Error('Unexpected stack size '+id+' '+img.width+'x'+img.height)}
    t.image=img;t.needsUpdate=true;e.loaded=performance.now();redraw();return true
  }).catch(err=>{
    if(detail.get(id)!==e)return;
