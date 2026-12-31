@@ -42,9 +42,11 @@ $('statepower').onchange=e=>{
 };
 function panelInfo(){
  let p=places[focusId],id=p.id;
- $('peel').style.display=p.out||settings.detail!=='quad'?'none':'';
- $('roomState').hidden=p.out||settings.detail!=='quad';
- $('activityLine').style.display=p.out||settings.detail!=='quad'?'':'none';
+ $('peel').style.display=p.out?'none':'';
+ $('roomState').hidden=p.out;
+ $('activityLine').style.display=p.out?'':'none';
+ $('outdoorQuality').hidden=!p.out;
+ $('outdoorQuality').style.display=p.out?'':'none';
  $('statepower').value=p.power||'on';
  $('concertSettings').hidden=id!==52;
  $('placeName').textContent=p.s.name;
@@ -55,7 +57,9 @@ function panelInfo(){
  $('roomLink').href=$('solo').href;
  $('galleryLink').href='gallery.html?scene='+(id+1);
  $('compare').href='compare.html?scene='+(p.out?1:id+1);
- $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Both windows reconstruct the same room from 25 color and depth captures. People and activities are outdoors only.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
+ $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':p.out?
+   'Outdoor detail controls this lot. Indoor windows always use photo stacks.':
+   'Photo stack only. Both windows share 25 baked room views. Live 3D interiors are available separately in Compare.';
  document.title=p.s.name+' · Parallax City';
  const url=new URL(location.href);url.searchParams.set('scene',id+1);if(touring())url.searchParams.set('mode',mode);
  history.replaceState(null,'',url)
@@ -200,7 +204,7 @@ $('pauseCity').onclick=()=>{settings.playing=!settings.playing;togglePause()};
 $('fullCity').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{tip('Fullscreen unavailable')}};
 $('activity').onchange=e=>{places[focusId].activity=settings.act=e.target.value;if(!settings.people&&places[focusId].s.actions.includes(settings.act))$('peopleCity').click()};
 $('quality').onchange=e=>{
- settings.detail=e.target.value;
+ settings.detail=e.target.value;redraw();
  const url=new URL(location.href);url.searchParams.set('quality',settings.detail);
  history.replaceState(null,'',url);panelInfo()
 };
@@ -319,7 +323,9 @@ if(params.get('stats')==='1'){$('stats').checked=true;$('perf').hidden=false}
 resize();
 go(clamp((+params.get('scene')|0)-1,0,69));
 if(modes.includes(params.get('mode')))selectMode(params.get('mode'),true);
-if(['auto','quad','field','mesh','depth'].includes(params.get('quality'))){$('quality').value=settings.detail=params.get('quality');panelInfo()}
+// Old quality=quad links use the same adaptive outdoor behavior as before.
+if(['auto','field','mesh','depth'].includes(params.get('quality')))settings.detail=params.get('quality');
+$('quality').value=settings.detail;
 if(params.get('paused')==='1'){settings.playing=false;togglePause()}
 tip(touring()?'Drag or use WASD to take control':'Choose a tour below or drag to look around',3600);requestAnimationFrame(render)
 })();

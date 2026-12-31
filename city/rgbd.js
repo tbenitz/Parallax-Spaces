@@ -98,9 +98,16 @@ void main(){
 const unit=new THREE.PlaneGeometry(1,1),V=THREE.Vector3;
 function make(kind){
  let w=[8,5.6,22][kind],h=kind===2?15.7142857:4;
- const uniforms={kind:{value:kind},atlas:{value:null},lum:{value:1},debugDepth:{value:0},
-    span:{value:new THREE.Vector2(w,h)},primary:{value:new THREE.Vector2()},secondary:{value:new THREE.Vector2()},alternate:{value:new THREE.Matrix3()},alignCapture:{value:new THREE.Matrix3()}};
- let pane=new THREE.Mesh(unit,new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms}));
+ const span={value:new T.Vector2(w,h)};
+ const material=kind===2?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
+   kind:{value:kind},atlas:{value:null},lum:{value:1},debugDepth:{value:0},span,
+   primary:{value:new T.Vector2()},secondary:{value:new T.Vector2()},
+   alternate:{value:new T.Matrix3()},alignCapture:{value:new T.Matrix3()}
+ }}):new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms:{
+   span,stack:{value:null},distant:{value:null},districtCell:{value:new T.Vector4()},
+   coarseMix:{value:0},region:{value:new T.Vector4()},side:{value:kind},reveal:{value:0},lum:{value:1}
+ }});
+ const pane=new T.Mesh(unit,material);
  pane.scale.set(w,h,1);
  pane.position.set(kind===1?4:0,kind===2?4:2,kind===0?2.8:0);
  if(kind===1)pane.rotation.y=Math.PI/2;
@@ -293,14 +300,6 @@ function stats(){
  return {bytes,ready,limit,pending:detail.size-ready,shared:textureBytes(district)}
 }
 function windowPane(pane,room,isolated=false){
- if(!pane.capture)pane.capture=pane.material;
- if(!pane.windowMat){
-   const uniforms={span:{value:pane.capture.uniforms.span.value},stack:{value:null},
-     distant:{value:null},districtCell:{value:new T.Vector4()},coarseMix:{value:0},
-     region:{value:new T.Vector4()},side:{value:pane.capture.uniforms.kind.value},reveal:{value:0},lum:{value:1}};
-   pane.windowMat=new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms})
- }
- pane.material=pane.windowMat;
  const u=pane.material.uniforms,id=room.id;
  let entry=detail.get(id);
  if(isolated||room.distance<(entry?17:14)){

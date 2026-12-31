@@ -3,18 +3,18 @@ Image.prototype.close=()=>{};
 global.window=global;global.self=global;global.Image=Image;global.Path2D=Path2D;
 global.THREE=require('../vendor/three.min.js');process.chdir(require('path').join(__dirname,'..'));
 global.createImageBitmap=async blob=>loadImage(Buffer.from(await blob.arrayBuffer()));
-let checkedStack=true;
+
 global.fetch=async url=>{
- if(checkedStack&&/^city\/views\/\d+\./.test(url)&&parseInt(url.split('/').pop())<50)throw Error('Unexpected depth atlas');
+ if(/^city\/views\/\d+\./.test(url)&&parseInt(url.split('/').pop())<50)throw Error('Unexpected depth atlas');
  return new Response(fs.readFileSync(url.split('?')[0]))
 };
 let cb,g;
 global.THREE.WebGLRenderer=class{constructor(){this.debug={};this.info={render:{}}}getRenderTarget(){return null}getClearAlpha(){return 1}getClearColor(){}setRenderTarget(){}clear(){}setSize(){}setPixelRatio(){}setClearColor(){}render(w,c){w.updateMatrixWorld();g=w}};
-global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.innerHeight=800;global.location={search:'',href:'https://test.test/city.html'};global.history={replaceState(){}};global.matchMedia=()=>({matches:false});global.requestAnimationFrame=f=>cb=f;
+global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.innerHeight=800;global.location={search:'?quality=mesh',href:'https://test.test/city.html?quality=mesh'};global.history={replaceState(){}};global.matchMedia=()=>({matches:false});global.requestAnimationFrame=f=>cb=f;
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
-for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/cost','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
+for(let k of ['catalog','cast','scene','city/sizes','city/sets','city/core','city/cost','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -44,8 +44,9 @@ for(const [name,path] of Object.entries(Tours.paths)){
 }
 console.log('places' ,places.length,places.filter(Boolean).length);
 let count=0;let time=0;let faults=[];
-// Visit every storefront before allowing any indoor mesh requests.
-settings.detail='quad';
+// Even old mesh links and the outdoor detail selector must leave the
+// storefronts on their quads, with no indoor layout or model requests.
+if(settings.detail!=='mesh')throw Error('Legacy link did not select outdoor meshes');
 let windows=0;
 for(const p of places.filter(p=>!p.out)){
  go(p.id);cb(time+=90);
@@ -56,7 +57,7 @@ for(const p of places.filter(p=>!p.out)){
  const draws=[];
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
- if(p.rear||p.side||p.shadows||p.fig||p.fx||p.actorTarget||p.props||p.live.visible)throw Error('Indoor overlay '+p.id);
+ if(p.rear||p.side||p.shadows||p.fig||p.fx||p.actorTarget||p.props||p.live||p.items||p.layers||p.loading)throw Error('Indoor overlay '+p.id);
  const [a,b]=draws.map(n=>n.material.uniforms);
  if(a.side.value!==0||b.side.value!==1||a.stack.value!==b.stack.value||a.stack.value.name.split('?')[0]!=='art/fields/'+p.id+'.webp')throw Error('Missing shared stack '+p.id);
  if(/resolveView|actorMap|farPhoto|sideCrop|groundMap|backMap|sideMap|cards/.test(draws[0].material.fragmentShader))throw Error('Non-stack shader');
@@ -67,18 +68,24 @@ if(new Set(storefrontOrder).size!==50)throw Error('Duplicate rooms');
 console.log(windows,'windows, 2 triangles each. No indoor meshes or actors.');
 go(12);els.statepower.onchange({target:{value:'off'}});go(3);go(12);cb(time+=90);
 if(places[12].panes.some(p=>p.material.uniforms.lum.value>.3))throw Error('Room power');
-checkedStack=false;settings.detail='auto';
-cb(time+=90);
-if(Fields.stats().ready||Fields.stats().pending)throw Error('Retained photo detail');
+for(const quality of ['field','depth','auto','mesh']){
+ els.quality.onchange({target:{value:quality}});
+ for(const p of places.filter(p=>!p.out)){
+   go(p.id);cb(time+=90);
+   if(!els.outdoorQuality.hidden||els.roomState.hidden||els.activityLine.style.display!=='none')throw Error('Indoor controls');
+   if(!p.g.visible||p.g.children.length!==2||p.loading||p.live||p.items||
+      p.panes.some(n=>!n.visible||!n.material.defines.WINDOW_QUAD||!n.material.uniforms.stack.value))
+     throw Error('Indoor renderer changed at '+p.id+' with '+quality);
+ }
+}
+console.log('50 storefronts x 4 outdoor settings passed');
 for(let p of places){
  go(p.id);
- if(!p.out&&(!p.side||!p.rear||Math.abs(p.side.rotation.y-Math.PI/2)>.001))throw Error('wall pair '+p.id);
  cb(time+=90);await Promise.resolve();for(let i=1;i<10;i++)cb(time+=90);
- if(!p.out){
-   if(p.side.material.map.name!=='art/side/'+p.id+'.webp'||p.rear.material.map.name!=='art/'+p.id+'.webp')throw Error('Detail pair '+p.id);
-   if(p.side.geometry===p.rear.geometry)throw Error('UV collision '+p.id)
+ if(p.out){
+   if(els.outdoorQuality.hidden||!els.roomState.hidden)throw Error('Outdoor controls');
+   for(let act of [...p.s.effects,...p.s.actions]){settings.act=act;cb(time+=100);count++}
  }
- for(let act of [...p.s.effects,...p.s.actions]){settings.act=act;cb(time+=100);count++}
  for(let i=0;i<80;i++){
   updateCamera(.65);let {x,y,z}=cam.position;
   if(blocked(x,z,y))faults.push([p.id,x,y,z])
@@ -86,11 +93,9 @@ for(let p of places){
  await new Promise(r=>setTimeout(r,60));
 }
 await Promise.all(places.map(p=>p.loading));
-if(count!==415||places.length!==70||!places.every(p=>p.ready)||faults.length)throw Error(JSON.stringify(faults.slice(0,3)));
-console.log('Actions',count,'live groups',places.filter(p=>p.ready).length,'orbit collisions',faults.length, faults.slice(0,4));go(0);cb(time+200);
+if(!count||places.length!==70||!places.every(p=>p.out?p.ready:!p.live&&!p.loading&&!p.ready)||faults.length)throw Error(JSON.stringify(faults.slice(0,3)));
+console.log('Outdoor actions',count,'live outdoor groups',places.filter(p=>p.ready).length,'orbit collisions',faults.length, faults.slice(0,4));go(0);cb(time+200);
 let calls=0,tri=0,fr=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
 g.traverseVisible(o=>{if(o.isMesh&&fr.intersectsObject(o)){calls++;tri+=o.geometry.index.count*(o.count||1)/3}});
 console.log({calls,tri});
-settings.detail='quad';cb(time+=100);
-if(places.some(p=>!p.out&&(p.wallPair||p.layers.visible)))throw Error('Retained alternate panels');
 })();

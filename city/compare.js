@@ -2,6 +2,8 @@
 (async()=>{
 const $=elem,params=new URLSearchParams(location.search);
 const id=clamp((Number(params.get('scene'))|0)-1,0,49),room=places[id];
+// Only this separate reference viewer constructs the indoor mesh layouts.
+for(const p of places)if(!p.out)p.items=layout(p.id);
 const labels=['Photo stack','3D furniture','Two photo panels'],notes=['Two triangles per window · one shared sheet','Original textured meshes','Background and floor only'];
 const cards=labels.map((name,i)=>{
  const el=document.createElement('article');

@@ -29,13 +29,13 @@ Select Free roam, Drone or Slow mo on the bottom rail. Tours loop on authored ro
 
 ## Multi-view photo stack
 
-The default renderer uses two triangles per storefront pane. [25 RGB-D captures](art/fields) record the same furnished set across five azimuths and five elevations. The shader transforms both front and side rays into one room coordinate system. It projects the ray into the appropriate depth image, finds a surface crossing, and consults neighbouring views for hidden pixels. The renderer blends close camera views by depth and uses eight additional unobstructed captures for newly exposed areas. The skyline shares the same function. Indoor furniture appears only in the baked captures in this mode.
+Explorer always uses two triangles per storefront pane, including at close range and during tours. [25 RGB-D captures](art/fields) record the same furnished set across five azimuths and five elevations. The shader transforms both front and side rays into one room coordinate system. It projects the ray into the appropriate depth image, finds a surface crossing, and consults neighbouring views for hidden pixels. The renderer blends close camera views by depth and uses eight additional unobstructed captures for newly exposed areas. The skyline shares the same function. Explorer never constructs indoor layouts or loads their live models. The offline baker renders furniture into the images. The separate Compare and 3D room viewers can load live geometry.
 
 [Compare rooms](https://tbenitz.github.io/Parallax-Spaces/compare.html?scene=7) includes automatic orbit, reconstructed depth, camera regions and the source capture grid. Finite camera coverage can leave gaps and aliasing on fine details. Wall artwork remains flat. The 3D and photo views share furniture positions. Lighting and some materials differ.
 
 Visible rooms enter the close pool within 14 metres and can remain to 17 metres. The resident district atlas blends into close detail over 240 ms and fades back in between 14 and 17 metres. Hidden rooms and evicted slots release their textures. The 2.75 MiB district sheet plus three 3.52 MiB close sheets total 13.29 MiB using unrounded sizes. The HUD estimates window texture payload only. Streets, crowds, cached alternate-mode models and driver costs are separate.
 
-The outdoor lead shares the source rigs but has independent bones and a world-space heading. Each location keeps one action and one identity. Routes ease through stops and turns. Cyclists have a separate leg solve. Dog companions and passing vehicle overlays still use canvas art. The two desert sites use branching 3D line segments for rolling brush. Distant actors are culled at 52 metres. The simpler animations and previous wall panels remain in the alternate city modes.
+The outdoor lead shares the source rigs but has independent bones and a world-space heading. Each location keeps one action and one identity. Routes ease through stops and turns. Cyclists have a separate leg solve. Dog companions and passing vehicle overlays still use canvas art. The two desert sites use branching 3D line segments for rolling brush. Distant actors are culled at 52 metres. The standalone gallery and room viewer retain the earlier animations.
 
 ## Concert
 
@@ -45,23 +45,22 @@ The outdoor lead shares the source rigs but has independent bones and a world-sp
 
 The two rigged characters are sampled offline in five clips with twelve poses each. Each pose contains a sparse 48 × 80 × 32 stack at 30 samples per metre. Empty 4³ blocks take one directory byte. Occupied blocks use one byte per color index. A shared palette holds RGB565 colors. The shader traces a ray in each person's coordinates, skipping empty blocks and writing the first hit to the depth buffer. All bodies use one instanced draw with two triangles per spectator. Separate contact shadows use two more triangles per spectator. Near views can show discrete samples and animation frames. The mesh reference uses 20 shared pose groups.
 
-## Other rendering options
+## Outdoor detail
 
+All 50 storefronts use photo stacks in every camera mode. **Scene controls → Outdoor detail** appears at the 20 outdoor lots. The legacy `quality` parameter also controls only outdoor lots. Old `quality=quad` links use adaptive outdoor detail.
 
-
-The 35-block district has 50 named corner interiors and 20 outdoor lots. Each is built from the same [layout](city/sets.js) in the offline baker and close-up renderer. Two panes look into one indoor coordinate system. The street-level showcases use baked color and depth for the static objects, with separate walls, actors, shadows and effects. Each of the 50 rooms has two different walls. A matched pair of textures wraps around the back corner inside the glass. Near the camera, both panels switch to full-size textures together. These old panels are used only in alternate modes. The default city photo stack and the tower renderer use art/fields. 
-
-* Each indoor sheet has two 5 × 5 grids. Every tile is 336 × 168 pixels. The first half looks through the front aperture. The second looks through the right aperture. The virtual cameras use off-axis projections so the edges of a tile correspond to the edges of the opening.
 * An outdoor sheet holds 72 views, each 336 × 240 pixels. Three rings each cover 360° with a camera every 15°. The elevation angles are roughly 5°, 32° and 59°. The shader selects a nearby capture and searches along the current view ray. Where the primary image has a gap it tries a neighboring view at close range.
 * The RGB channels contain shaded color. The lossless WebP alpha channel encodes linear axial depth. Value 255 means empty. The shader writes reconstructed depth into the depth buffer to place independently animated characters behind or in front of the scenery. Do not flatten the WebPs or premultiply the color by alpha. The capture layer uses one quad per aperture or outdoor set. The surrounding geometry has its own rendering cost.
-* Adaptive mode requests full meshes within 14 m indoors and 26 m outdoors. At middle distance up to five visible sets sample detailed sheets. Very distant outdoor lots use a shared eight-angle atlas. The browser caches decoded model assets for reuse. Pausing stops drawing once the scene is idle.
+* Adaptive mode requests outdoor meshes within 26 metres. At middle distance up to five visible sets sample detailed sheets. Very distant outdoor lots use a shared eight-angle atlas. The browser caches decoded model assets for reuse. Pausing stops drawing once the scene is idle.
 * Baked views forces the capture path for the featured objects. Show depth visualizes just those objects. Close-up models requests nearby meshes over an extended range. Examples of query parameters are `scene=52`, `quality=field`, `quality=depth`, `mode=fly` and `paused=1`.
 
-This is an interactive approximation. Artwork on both walls, venue panels and some equipment remains flat. The alternate indoor modes and other street performers use jointed textured cutouts with a reserved lane. The outdoor locations are city installations, so the boardwalk and alpine lookout occupy urban lots. Occluded surfaces can have gaps and fine edges can shift as the closest camera changes. The adaptive mode uses meshes for close inspection. You can walk around the buildings and outdoor sets. The glass storefronts are exterior views.
+This is an interactive approximation. Artwork on both walls, venue panels and some equipment remains flat. Some outdoor performers use jointed textured cutouts with a reserved lane. The outdoor locations are city installations, so the boardwalk and alpine lookout occupy urban lots. Occluded surfaces can have gaps and fine edges can shift as the closest camera changes. The adaptive mode uses meshes for close inspection. You can walk around the buildings and outdoor sets. The glass storefronts are exterior views.
 
 ## Rebuilding
 
 The checked-in assets are ready for static HTTPS hosting. Open `city.html` with WebGL 2 in a recent Chrome browser. JavaScript fetches same-origin compressed models and WebPs, so serve the project over HTTP or HTTPS. The original gallery and single-room viewer can still run from a local folder.
+
+For storefronts follow the [offline photo stack build](art/fields/README.md). It turns the 50 furnished sets into RGB-D sheets and builds the shared district atlas. The following tools rebuild separate benchmark and outdoor assets.
 
 The optional tools/slices.cpp bake rebuilds the previous furniture volume files only. The repository includes its packed source models, so you can edit `city/sets.js` and rebake without fetching any GLBs. For development use Node 22+, sharp, @napi-rs/canvas and a C++17 compiler with OpenMP and libwebp. Run these from the repository root on Linux.
 

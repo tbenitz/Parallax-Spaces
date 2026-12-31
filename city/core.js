@@ -101,13 +101,13 @@ const skyDome=new T.Mesh(new T.SphereGeometry(410,32,20),new T.ShaderMaterial({
  c=mix(vec3(1.,.58,.36),vec3(.05,.115,.32),sqrt(t))*.58+c*vec3(.73,.67,.84);
  gl_FragColor=vec4(c,1.);}`}));
 skyDome.renderOrder=12;world.add(skyDome);
-const places=[],cityBlocks=[],walls=[],settings={people:true,lights:true,playing:true,detail:'quad',parallax:1,act:'mix',speed:1};
+const places=[],cityBlocks=[],walls=[],settings={people:true,lights:true,playing:true,detail:'auto',parallax:1,act:'mix',speed:1};
 let focusId=0,clock2=0,tick=0,dirty=true;
 function redraw(){dirty=true}
 const transformPoint=(o,x,y,z)=>new V3(o.x+Math.cos(o.a)*x+Math.sin(o.a)*z,y,o.z-Math.sin(o.a)*x+Math.cos(o.a)*z);
 function addPlace(id,x,z,a){
  const g=group(world,x,.14,z,a);
- places[id]={id,x,z,a,s:SPACES[id],g,out:id>49,items:layout(id),distance:Infinity}
+ places[id]={id,x,z,a,s:SPACES[id],g,out:id>49,items:id>49?layout(id):null,distance:Infinity}
 }
 // Stable catalog IDs distributed by subject and color similarity.
 const storefrontOrder=[0,2,10,12,39,29,7,21,44,48,3,9,19,23,34,1,32,22,37,20,36,18,49,43,40,14,31,45,6,13,41,26,33,42,47,28,27,46,38,17,16,30,5,15,11,25,24,8,4,35];

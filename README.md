@@ -4,11 +4,11 @@
 
 Choose a camera tour from the bottom bar. [Free roam](https://tbenitz.github.io/Parallax-Spaces/?mode=roam) follows sidewalks, [Drone](https://tbenitz.github.io/Parallax-Spaces/?mode=drone) banks through the district and [Slow mo](https://tbenitz.github.io/Parallax-Spaces/?mode=swing) descends to four storefronts. Drag or press WASD for manual control. Open **Modes** to explore the older demos and benchmarks.
 
-[Photo stack](https://tbenitz.github.io/Parallax-Spaces/?scene=1) is the default. Each of 50 furnished rooms has [25 furnished views and eight unobstructed background views](art/fields). Both storefront openings share one 3.52 MiB sheet. The skyline and distant rooms share a 2.75 MiB district atlas. The combined window texture budget is 13.29 MiB. [Orbit the library](https://tbenitz.github.io/Parallax-Spaces/compare.html?scene=7) and expand **Inspect the 25 source cameras and 8 background views** to see the capture grid.
+[Photo stack](https://tbenitz.github.io/Parallax-Spaces/?scene=1) is the only indoor renderer in Explorer, even at close range. Each of 50 furnished rooms has [25 furnished views and eight unobstructed background views](art/fields). Both storefront openings share one 3.52 MiB sheet. The skyline and distant rooms share a 2.75 MiB district atlas. The combined window texture budget is 13.29 MiB. [Orbit the library](https://tbenitz.github.io/Parallax-Spaces/compare.html?scene=7) and expand **Inspect the 25 source cameras and 8 background views** to see the capture grid.
 
 [Compare rooms](https://tbenitz.github.io/Parallax-Spaces/compare.html) with linked cameras and estimated GPU asset memory, inspect [furniture](https://tbenitz.github.io/Parallax-Spaces/compare.html?tab=furniture), or visit the [400-person outdoor concert](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=53&stats=1). [Compare the crowd](https://tbenitz.github.io/Parallax-Spaces/crowd.html) with a sequential FPS test and estimated GPU memory. The [previous object cutouts](art/world-building) and [fixed backdrops](art/scene-building) remain available for other projects.
 
-Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Try the rendering options in Scene controls to compare baked depth views with the close-up meshes.
+Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Outdoor detail settings affect only the 20 outdoor locations. Use Compare to inspect live 3D room geometry.
 
 **[Open the shared 3D rooms](https://tbenitz.github.io/Parallax-Spaces/room.html)** · [Asset credits](CREDITS.md)
 
