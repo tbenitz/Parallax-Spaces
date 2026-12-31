@@ -65,6 +65,33 @@ const Performers=(()=>{
  }
  // One color + depth exposure per visible room. All depths are in the
  // room's metre space, shared across the two window orientations.
+ let display;
+ async function laptop(g,y){
+   // The source dimensions describe the closed laptop. Rotate the three
+   // lid parts around the rear hinge, keeping the keyboard on the table.
+   const parts=await Models.load('laptop'),[w,h,d]=dimensions.laptop;
+   const base=group(g,-2.17,y,1.69,.42),lid=group(base,0,.018,-.105);
+   base.name='Open laptop';base.scale.setScalar(.36/w);
+   lid.rotation.x=-1.88;
+   if(!display)display=new T.MeshBasicMaterial({map:drawTexture(320,200,c=>{
+     c.fillStyle='#173249';c.fillRect(0,0,320,200);
+     c.fillStyle='#3c839b';c.fillRect(0,0,320,25);
+     c.fillStyle='#d6e3eb';c.fillRect(18,9,72,6);
+     for(let i=0;i<8;i++){
+       c.fillStyle=i%2?'#57afa7':'#e8b478';
+       const height=[55,67,77,53,64,92,75,108][i];
+       c.fillRect(24+i*21,161-height,13,height)
+     }
+     for(let i=0;i<6;i++){c.fillStyle='#83a5b8';c.fillRect(213,55+i*18,81-i*5,6)}
+   })});
+   for(const [i,{geo,mat}] of parts.entries()){
+     const top=i===5||i===6||i===8;
+     if(i===8)continue;
+     mesh(top?lid:base,geo,mat,0,top?-.018:0,top?.105:0,w,h,d)
+   }
+   const screen=panel(lid,display,0,-.0006,.104,.288,.177);
+   screen.rotation.x=Math.PI/2
+ }
  function furnish(p,style){
    const key=style.laptop;
    if(!p.props)p.props=new Map();
@@ -80,7 +107,7 @@ const Performers=(()=>{
        const [w,h,d]=dimensions[kind];
        const scale=Math.min(height/h,1.93/w,1.3/d);
        jobs.push(Models.place(g,kind,-2.17,0,1.69,scale*h));
-       jobs.push(Models.place(g,'laptop',-2.17,scale*h,1.69,.31,.42))
+       jobs.push(laptop(g,scale*h))
      }
      Promise.all(jobs).then(()=>{g.ready=true;redraw()}).catch(console.warn)
    }
