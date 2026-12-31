@@ -212,9 +212,20 @@ function animate(p,t,focused){
 }
 function update(){
  const sorted=places.slice();
+ // A window that fills many pixels deserves a close sheet earlier.
+ const focal=Math.max(innerHeight,renderer.domElement?.height||0)/(2*Math.tan(cam.fov*Math.PI/360))||680;
+ const range=T.MathUtils.clamp(8*focal/125,30,54);
  const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
- for(let p of sorted)p.distance=Math.hypot(cam.position.x-p.x,cam.position.z-p.z,cam.position.y-2);
- sorted.sort((a,b)=>a.distance-b.distance);
+ // Keep the approaching storefront in focus when nearby displays
+ // at the edge of the frame compete for the three close sheets.
+ const forward=cam.getWorldDirection(new V3());
+ for(const p of sorted){
+   const dx=p.x-cam.position.x,dz=p.z-cam.position.z,dy=2-cam.position.y;
+   const d=p.distance=Math.hypot(dx,dz,dy);
+   const alignment=(dx*forward.x+dz*forward.z+dy*forward.y)/Math.max(d,.01);
+   p.priority=p.out?d:d*(1+1.6*(1-alignment))*(p.id===focusId?.82:1)
+ }
+ sorted.sort((a,b)=>a.priority-b.priority);
  let hi=0,interest=0;
  for(const p of sorted){
    const d=p.distance;
@@ -228,6 +239,7 @@ function update(){
      const dx=cam.position.x-p.x,dz=cam.position.z-p.z;
      if(dx*cos(p.a)-dz*sin(p.a)<4&&dx*sin(p.a)+dz*cos(p.a)<2.8)p.g.visible=false
      if(!p.g.visible)continue;
+     p.range=range;
      for(const pane of p.panes){
        pane.visible=true;
        Fields.windowPane(pane,p)

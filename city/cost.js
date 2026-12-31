@@ -3,7 +3,7 @@
 function textureBytes(t){
  const img=t?.image;
  if(!img?.width||!img.height)return 0;
- const pixel=img.data?img.data.byteLength/(img.width*img.height):4;
+ const pixel=ArrayBuffer.isView(img.data)?img.data.byteLength/(img.width*img.height):4;
  if(t.mipmaps?.length)return t.mipmaps.reduce((n,m)=>n+(m.data?.byteLength??m.width*m.height*pixel),0);
  let w=img.width,h=img.height,bytes=0;
  for(;;){

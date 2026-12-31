@@ -26,7 +26,7 @@ let rail=0,rate=1,bank=0;
 const touring=()=>Object.hasOwn(labels,mode);
 const modes=['walk','fly','orbit','roam','drone','swing'],held=new Set(),joy=[0,0],params=new URLSearchParams(location.search);
 let mode='orbit',yaw=0,tilt=0,az=.52,radius=10,lift=0,stopped=0,last=0,drag=null,tipTimer,auto=true;
-let ready=false,frames=0,displayTime=0,scale=.9,fps=0,slow=0;
+let ready=false,frames=0,displayTime=0,scale=1,fps=0,slow=0;
 const pointing=new V3(),forward=new V3(),lateral=new V3(),anchor=new V3();
 function tip(text,ms=3300){$('hint').textContent=text;clearTimeout(tipTimer);tipTimer=setTimeout(()=>$('hint').textContent='',ms)}
 function togglePause(){
@@ -40,6 +40,7 @@ $('statepower').onchange=e=>{
  if(e.target.value==='on'&&!settings.lights)$('light').click();
  redraw()
 };
+$('devicePower').onchange=e=>{places[focusId].screenOff=e.target.value==='off';redraw()};
 function panelInfo(){
  let p=places[focusId],id=p.id;
  $('peel').style.display=p.out?'none':'';
@@ -48,6 +49,9 @@ function panelInfo(){
  $('outdoorQuality').hidden=!p.out;
  $('outdoorQuality').style.display=p.out?'':'none';
  $('statepower').value=p.power||'on';
+ $('deviceLine').style.display=displays[id]?'':'none';
+ $('deviceLabel').textContent=displays[id]?.[0]===2?'Laptop':'Television';
+ $('devicePower').value=p.screenOff?'off':'on';
  $('concertSettings').hidden=id!==52;
  $('placeName').textContent=p.s.name;
  $('solo').href='room.html?scene='+(p.out?1:id+1);
@@ -313,7 +317,7 @@ function render(ms){
    }
    if(!$('resolution').value||+$('resolution').value===0){
      let s=scale;
-     if(fps<22&&settings.playing)scale=Math.max(.54,scale-.12);else if(fps>49)scale=Math.min(1,scale+.04);
+     if(fps<22&&settings.playing)scale=Math.max(.72,scale-.08);else if(fps>49)scale=Math.min(1,scale+.04);
      if(scale!==s)resize()
    }
  }

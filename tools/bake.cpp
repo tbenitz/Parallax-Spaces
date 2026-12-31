@@ -91,6 +91,13 @@ int main(int argc,char**argv){
      float colr[]={u*A.r+v*B.r+w*C.r,u*A.g+v*B.g+w*C.g,u*A.b+v*B.b+w*C.b};
      for(int i=0;i<3;i++)pixels[pos*4+i]=clamp(colr[i]*(texel?texel[i]/255.f:1.f),0.f,255.f);
      #ifdef FIELD
+     if(A.pad==1||A.pad==2){
+       int m=A.pad==1?3:2;
+       float U=A.u*u+B.u*v+C.u*w,V=A.v*u+B.v*v+C.v*w;
+       int idx=3*(m*N*N+int((V-floorf(V))*N)*N+int((U-floorf(U))*N));
+       float value=.27f+.73f*materials[idx]/145.f;
+       for(int ch=0;ch<3;ch++)pixels[pos*4+ch]=min(255.f,pixels[pos*4+ch]*value);
+     }
      pixels[pos*4+3]=encode(d);
      #else
      pixels[pos*4+3]=clamp(36+int(207*d/(out?24:side?8.f:5.6f)+.5),1,248);
@@ -113,7 +120,33 @@ int main(int argc,char**argv){
       for(int j=0;j<3;j++)sum[j]+=sample[j];
       count++;
     }
-    for(int j=0;j<3;j++)sheet[dst+j]=(sum[j]+count/2)/count;
+    // Contact shading in each offline view. Ignore large discontinuities.
+    float occlusion=0,glow=0;
+    for(int r:{3,9,18})for(int axis:{-W,W,-1,1}){
+      int q=src+4*r*axis;
+      if(q<0||q>=int(pixels.size()))continue;
+      int dz=depth-pixels[q+3];
+      if(dz>0&&dz<24)occlusion+=min(1.f,dz*1.8f/r);
+      glow+=max(0,int(pixels[q])+pixels[q+1]-399)/111.f;
+    }
+    // Indirect fill plus the pendant cones. Reconstruct the surface
+   // position so highlights stay fixed as the capture rotates.
+   float sx=((x+.5f)/w-.5f)*width,sy=(.5f-(y+.5f)/h)*height;
+   float d=5.5f-depth*(11.f/254.f);
+   float X=cs*sx+sn*(c*d-s*sy),Y=c*sy+s*d,Z=-sn*sx+cs*(c*d-s*sy);
+   float dx=X-roundf(X/2.28f)*2.28f,dz=Z-(id%2?-.53f:.13f);
+   float beam=expf(-(.84f*dx*dx+.72f*dz*dz)*max(.55f,1.3f+.38f*Y));
+   float strip=expf(-2.7f*(Z+1.97f)*(Z+1.97f))*(.6f+.4f*cosf(2.55f*X));
+   float pool=beam+.75f*strip;
+   float ambient=(.72f+.15f*(1-Y*Y*.21f))*(1-.18f*powf(abs(X)*.25f,6.f));
+   float shade=(ambient+pool*.48f)*(1-.057f*occlusion);
+    for(int j=0;j<3;j++){
+      float albedo=float(sum[j])/count;
+      float val=albedo*(shade-.047f*j*pool)+glow*(j==0?6:j==1?4.2f:2.1f);
+      if(albedo>172)val=max(val,albedo);
+      val=(val-76)*1.09f+76;
+      sheet[dst+j]=clamp(val,0.f,255.f);
+    }
     sheet[dst+3]=depth;
   }
   #else

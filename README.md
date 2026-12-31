@@ -10,7 +10,11 @@ Choose a camera tour from the bottom bar. [Free roam](https://tbenitz.github.io/
 
 Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Outdoor detail settings affect only the 20 outdoor locations. Use Compare to inspect live 3D room geometry.
 
-**[Open the shared 3D rooms](https://tbenitz.github.io/Parallax-Spaces/room.html)** · [Asset credits](CREDITS.md)
+The [source layouts](city/interiors.js) use modeled furniture, shelving and stock. The baker uses surface textures for the walls and floor. Try a [TV](https://tbenitz.github.io/Parallax-Spaces/?scene=13) or a [laptop](https://tbenitz.github.io/Parallax-Spaces/?scene=19) and toggle its display in Scene controls. Fourteen storefronts have animated screen programs.
+
+## Legacy demos
+
+**[Open the earlier 3D rooms](https://tbenitz.github.io/Parallax-Spaces/room.html)** · [Asset credits](CREDITS.md)
 
 Choose a room in the top menu, then try **Front**, **Corner**, **Side** or **Inside**. Drag to orbit around two connected panes and scroll to zoom. Both panes look into the same Three.js scene. The floor, walls, ceiling, furniture, lights, fan and pedestrian have 3D positions. Each interior pairs its own back wall with a different full-height side panel. For example, [the dry cleaner](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=3) has bagged clothing along the side, and [the bank](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=49) has a vault. The activity menu offers walking, shopping with a bag, browsing, waving, pointing, cheering and waiting. Only the selected room loads its models. Paused scenes stop drawing once the camera settles. Slower devices automatically scale down the drawing resolution. The separate gallery retains the wider activity collection and outdoor spaces.
 

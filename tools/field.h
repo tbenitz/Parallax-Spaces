@@ -1,11 +1,11 @@
 // Offline pass only. Sample all the photographs from one furnished set.
 // Every orthographic capture measures depth along its own optical axis.
 const int N=640,SS=3;
-vector<uint8_t> sheet(1280*720*4,255),materials(3*N*N*3);
+vector<uint8_t> sheet(1280*720*4,255),materials(4*N*N*3);
 ifstream matfile(string("tmp/")+argv[1]+".rgb",ios::binary);
 matfile.read((char*)materials.data(),materials.size());
 if(!matfile)return 2;
-float crop=atof(argv[2]);
+float crop=1.f;
 auto encode=[](float d){return clamp(int(round(d*254/11)),1,254);};
 // Bake soft contact shadows from the actual furniture silhouettes.
 const int SW=400,SH=280;
@@ -74,6 +74,8 @@ for(int k=0;k<33;k++){
      light*=1.f-.26f*powf(abs(lateral)/(face==0?2.8f:4.f),14);
      light+=.13f*expf(-1.1f*(Y-1.15f)*(Y-1.15f))*(.6f+.4f*cosf(lateral*2.9f));
    }
+   if(face!=1){U*=face==2?2.0f:1.4f;V*=1.013f;}
+   else if(Y>0)material=3;
    int a=clamp(int((U-floorf(U))*N),0,N-1),b=clamp(int((V-floorf(V))*N),0,N-1);
    int offset=3*(material*N*N+b*N+a);
    for(int ch=0;ch<3;ch++)pixels[pos*4+ch]=min(255.f,materials[offset+ch]*light);

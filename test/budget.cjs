@@ -16,13 +16,13 @@ global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
 const assert=require('node:assert/strict');
 const run=k=>vm.runInThisContext(fs.readFileSync(k+'.js','utf8'),{filename:k});
-for(const k of ['catalog','cast','panels','city/sizes','city/sets','city/core','city/cost','city/rgbd'])run(k);
+for(const k of ['catalog','cast','panels','city/sizes','city/sets','city/core','city/cost','city/interiors','city/displays','city/rgbd'])run(k);
 const el=document.createElement;
-document.createElement=k=>({...el(k),add(){},querySelector:node});
+document.createElement=k=>k==='canvas'?el(k):({...el(k),add(){},querySelector:node});
 document.getElementById('rooms').add=document.getElementById('pieces').add=()=>{};
 document.getElementById('layers').value='3';
 (async()=>{
- let min=Infinity,max=0;
+ let min=Infinity,max=0,cheaper=0;
  for(let id=0;id<50;id++){
    location.search='?scene='+(id+1);
    const cards=[];
@@ -34,11 +34,14 @@ document.getElementById('layers').value='3';
    assert.equal(Fields.stats().ready,1);
    const [photo,mesh,panels]=cards.map(c=>parseFloat(c.querySelector('output').textContent));
    assert.equal(photo,3.52);
-   assert(photo<mesh&&photo<panels);
+   assert(Number.isFinite(mesh)&&mesh>0&&photo<panels);
+   if(photo<mesh)cheaper++;else console.log("Smaller mesh",id,mesh);
    if(!id)console.log('Cafe MiB',{photo,mesh,panels});
    min=Math.min(mesh,min);max=Math.max(mesh,max);
    Fields.trim(++tick)
  }
+ assert.equal(cheaper,50);
+ console.log(cheaper,"rooms save memory");
  console.log('50 compare rooms passed. 3D MiB',min,max);
  const panes=places.map(()=>Fields.make(0));
  const visit=(id,distance)=>Fields.windowPane(panes[id],{id,distance});
@@ -62,7 +65,7 @@ document.getElementById('layers').value='3';
  }
  assert.equal(Fields.stats().bytes,11059200);
  settings.playing=false;
- ++tick;visit(1,16);visit(2,18);Fields.trim(tick);
+ ++tick;visit(1,38);visit(2,40);Fields.trim(tick);
  const fade=panes[1].material.uniforms;
  assert.equal(fade.distant.value,Fields.atlas());
  assert(Math.abs(fade.coarseMix.value-20/27)<.0001);

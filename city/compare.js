@@ -3,8 +3,8 @@
 const $=elem,params=new URLSearchParams(location.search);
 const id=clamp((Number(params.get('scene'))|0)-1,0,49),room=places[id];
 // Only this separate reference viewer constructs the indoor mesh layouts.
-for(const p of places)if(!p.out)p.items=layout(p.id);
-const labels=['Photo stack','3D furniture','Two photo panels'],notes=['Two triangles per window · one shared sheet','Original textured meshes','Background and floor only'];
+const interior=Interiors.build(id);room.items=interior.items;
+const labels=['Photo stack','3D furniture','Two photo panels'],notes=['Two triangles per window · one shared sheet','Source layout · real-time lighting','Legacy artwork and floor'];
 const cards=labels.map((name,i)=>{
  const el=document.createElement('article');
  el.innerHTML='<div><h2>'+name+'</h2><small>'+notes[i]+'</small></div><canvas aria-label="'+name+'"></canvas><div><output>…</output><div class="detail"></div><div class="delta"></div></div>';
@@ -20,9 +20,9 @@ function stage(){
 const scenes=labels.map(stage),solo=stage(),object=group(solo);
 let sweeping=false,sweepTime=0,spin=true,detail=false,yaw=.61,pitch=.26,zoom=1,token=0,frame=0;
 const names={cafe:'Café set',fold:'Folding stool',low:'Coffee table',office:'Office chair',seat:'Armchair',shelf:'Wood shelf',shelves:'Bookcase',globe:'Globe pendant',tool:'Tool cabinet',bar:'Bar fixture',coat:'Coat rack',parcel:'Shipping box'};
-const all=[...new Set(places.slice(0,50).flatMap(p=>p.items.map(o=>o.k)))].filter(k=>k!=='box');
+const all=[...new Set(places.slice(0,50).flatMap(p=>Interiors.build(p.id).items.map(o=>o.k)))].filter(k=>dimensions[k]);
 for(const k of all)$('pieces').add(new Option(names[k]||k[0].toUpperCase()+k.slice(1),k));
-$('pieces').value=room.items[0].k;
+$('pieces').value=room.items.find(o=>dimensions[o.k])?.k||all[0];
 async function piece(){
  const k=$('pieces').value,request=++token;
  const [w,h,d]=dimensions[k],r=Math.hypot(w,h,d);
@@ -73,6 +73,11 @@ function render(now){
    $('angle').value=45+55*Math.sin(sweepTime);redraw()
  }
  if(detail&&spin){yaw+=.00053*Math.min(now-frame,80);redraw()}frame=now;
+ if(!detail&&displays[id]&&now*.001+id*1.76-seconds.value>=.05){
+   seconds.value=now*.001+id*1.76;
+   for(const u of layers)u.deviceInfo.value.w=seconds.value;
+   redraw()
+ }
  if(dirty){
   dirty=false;
   if(detail)draw(solo,$('piece'),yaw,pitch,3.08*zoom);
@@ -84,14 +89,15 @@ let photoReady;
 for(const k of [0,1]){
  const pane=Fields.make(k);photoReady=Fields.windowPane(pane,room,true);scenes[0].add(pane)
 }
-const maps=await Promise.all(['art/'+id+'.webp','art/side/'+id+'.webp',id%3===1?'city/slate_floor_02.jpg':'city/wood.jpg'].map(url=>new Promise((resolve,reject)=>{
+const {wall,finishes,wallMap,floorMap}=interior;
+const maps=await Promise.all(['art/'+id+'.webp','art/side/'+id+'.webp',id%3===1?'city/slate_floor_02.jpg':'city/wood.jpg',...finishes.map(f=>'city/'+f+'.jpg')].map(url=>new Promise((resolve,reject)=>{
  const t=picture(url);if(t.image)resolve(t);else{
    // Await the loader's completion without requesting another copy.
    const check=()=>{if(t.image)resolve(t);else if(performance.now()>60000)reject(Error(url));else requestAnimationFrame(check)};check()
  }
 })));
 room.wallPair={maps,ready:2};
-for(const s of scenes.slice(1)){
+for(const s of scenes.slice(2)){
  for(const side of [0,1]){
   const m=new T.MeshBasicMaterial({map:maps[side],vertexColors:true});
   const n=panel(s,m,side?-4:0,2,side?0:-2.8,side?5.6:8,4,side?Math.PI/2:0);
@@ -103,7 +109,50 @@ for(const s of scenes.slice(1)){
  for(let j=0;j<4;j++)uv.setXY(j,(uv.getX(j)-.5)*2.24,(.5-uv.getY(j))*1.568);
  panel(s,0x3d3330,0,4,0,8,5.6).rotation.x=Math.PI/2
 }
-await Promise.all(room.items.map(o=>Models.add(scenes[1],o,id)));
+const reference=scenes[1];
+const finish=(i,c,gain)=>new T.MeshLambertMaterial({map:maps[i+3],color:new T.Color(c).multiplyScalar(gain)});
+const walls=finish(wallMap,wall,4);
+panel(reference,walls,0,2,-2.8,8,4);
+panel(reference,walls,-4,2,0,5.6,4,Math.PI/2);
+panel(reference,finish(floorMap,0xffffff,1),0,0,0,8,5.6).rotation.x=-Math.PI/2;
+panel(reference,0x594b42,0,4,0,8,5.6).rotation.x=Math.PI/2;
+const seconds={value:0},shapes=new Map(),batches=new Map(),models=[];
+for(const o of room.items){
+ if(dimensions[o.k]){models.push(Models.add(reference,o,id));continue}
+ if(!shapes.has(o.k))shapes.set(o.k,Interiors.shape(T,o.k));
+ let material;
+ if(o.text)material=new T.MeshBasicMaterial({map:drawTexture(640,128,g=>Interiors.lettering(g,o.text))});
+ if(o.finish==='screen')material=new T.ShaderMaterial({
+   uniforms:{seconds},
+   vertexShader:'varying vec2 coord;void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:Fields.stackGLSL+`
+   varying vec2 coord;
+   uniform float seconds;
+   void main(){
+     gl_FragColor=vec4(programColor(coord,${displays[id][0]}.0,seconds),1.);
+     #include <colorspace_fragment>
+   }`
+ });
+ if(material)mesh(reference,shapes.get(o.k),material,o.x,o.y,o.z,o.w,o.h,o.d,o.a);
+ else{
+   const key=o.k+'/'+o.finish;
+   if(!batches.has(key))batches.set(key,[]);
+   batches.get(key).push(o)
+ }
+}
+for(const list of batches.values()){
+ const {k,finish:style}=list[0];
+ const material=style==='lit'?new T.MeshBasicMaterial():style==='oak'?finish(0,0xffffff,4):
+   style==='stone'?finish(3,0xffffff,4):new T.MeshLambertMaterial();
+ material.side=T.DoubleSide;
+ const batch=new T.InstancedMesh(shapes.get(k),material,list.length),pose=new T.Object3D();
+ list.forEach((o,i)=>{
+   pose.position.set(o.x,o.y,o.z);pose.rotation.y=o.a;pose.scale.set(o.w,o.h,o.d);pose.updateMatrix();
+   batch.setMatrixAt(i,pose.matrix);batch.setColorAt(i,new T.Color(o.c))
+ });
+ reference.add(batch)
+}
+await Promise.all(models);
 const layers=[];
 scenes[0].traverse(n=>{if(n.isMesh)layers.push(n.material.uniforms)});
 $('layers').oninput=()=>{

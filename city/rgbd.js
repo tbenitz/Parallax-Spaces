@@ -105,6 +105,7 @@ function make(kind){
    alternate:{value:new T.Matrix3()},alignCapture:{value:new T.Matrix3()}
  }}):new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms:{
    span,stack:{value:null},distant:{value:null},districtCell:{value:new T.Vector4()},
+   device:{value:new T.Vector4()},deviceInfo:{value:new T.Vector4()},
    coarseMix:{value:0},region:{value:new T.Vector4()},side:{value:kind},reveal:{value:0},lum:{value:1}
  }});
  const pane=new T.Mesh(unit,material);
@@ -126,8 +127,9 @@ Line makeLine(vec3 ro,vec3 rd,vec2 angles,vec4 rect,vec4 region,vec2 res){
  vec3 axis=vec3(sn*c,s,cs*c);
  vec3 right=vec3(cs,0.,-sn)/(8.*abs(cs)+5.6*abs(sn));
  vec3 up=vec3(-sn*s,c,-cs*s)/(4.*c+abs(s)*(8.*abs(sn)+5.6*abs(cs)));
- vec2 size=region.zw*rect.zw/vec2(1280.,720.);
- vec2 corner=region.xy+region.zw*vec2(rect.x,720.-rect.y-rect.w)/vec2(1280.,720.);
+ vec2 full=region.z<.5?vec2(240.,60.):vec2(1280.,720.);
+ vec2 size=region.zw*rect.zw/full;
+ vec2 corner=region.xy+region.zw*vec2(rect.x,full.y-rect.y-rect.w)/full;
  return Line(corner+size*(.5+vec2(dot(ro,right),dot(ro,up))),
              size*vec2(dot(rd,right),dot(rd,up)),corner+.5/res,
              corner+size-.5/res,5.5-dot(ro,axis),-dot(rd,axis));
@@ -139,6 +141,11 @@ vec4 projectPhoto(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,vec2 tile,b
                   tile.y==0.?-60.:tile.y==4.?60.:(tile.y-2.)*26.);
  vec4 rect=vec4(tile.x*256.,tile.y==1.?0.:tile.y==2.?128.:272.,256.,tile.y==2.?144.:128.);
  if(tile.y==0.||tile.y==4.)rect=vec4((tile.x+(tile.y==4.?5.:0.))*128.,400.,128.,80.);
+ if(farView){
+   if(tile.y==2.)rect=vec4(tile.x*48.,0.,48.,24.);
+   else if(tile.y==1.||tile.y==3.)rect=vec4(tile.x*24.+(tile.y==3.?120.:0.),24.,24.,12.);
+   else rect=vec4(tile.x*24.+(tile.y==4.?120.:0.),36.,24.,10.);
+ }
  vec2 res=vec2(textureSize(photos,0));
  Line l=makeLine(ro,rd,angles,rect,region,res);
  if(l.rate<.12)return vec4(0.);
@@ -156,10 +163,14 @@ vec4 projectPhoto(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,vec2 tile,b
      vec4 raw=texelFetch(photos,ivec2(coord*res),0);
      float expected=l.base+hit*l.rate;
      if(abs(raw.a*depthScale-expected)<(farView?.72:.13)){
-       vec4 filtered=textureLod(photos,coord,0.);
+       // Tighten the district reconstruction kernel continuously around
+       // texel centres. Keep depth intersections on the original ray.
+       vec2 f=fract(coord*res-.5);
+       vec2 sampleUV=farView?coord+.57*(f*f*(3.-2.*f)-f)/res:coord;
+       vec4 filtered=textureLod(photos,clamp(sampleUV,l.low,l.high),0.);
        // Never blend a foreground color with a distant pixel at a silhouette.
        float edge=.78*smoothstep(.08,.34,abs(filtered.a-raw.a)*depthScale);
-       return vec4(mix(filtered.rgb,raw.rgb,farView?0.:edge),hit+.001);
+       return vec4(mix(filtered.rgb,raw.rgb,farView?.42*edge:edge),hit+.001);
      }
    }
    gap=diff;previous=t;t+=stride;
@@ -174,6 +185,7 @@ vec4 uncovered(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,bool farView){
  float row=rd.y<0.?1.:0.;
  vec2 res=vec2(textureSize(photos,0));
  Line l=makeLine(ro,rd,vec2(45.+90.*col,mix(-32.,32.,row)),
+                 farView?vec4((col+4.*row)*30.,46.,30.,14.):
                  vec4(col*320.,480.+row*120.,320.,120.),region,res);
  float lo=0.,hi=10.6;
  for(int j=0;j<9;j++){
@@ -193,6 +205,44 @@ vec4 uncovered(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,bool farView){
  }
  return vec4(pixel.rgb,lo+.001);
 }
+// Procedural video loops, shared with the live 3D reference. No video
+// decoder, frame texture or extra draw is needed in the explorer.
+vec3 programColor(vec2 uv,float kind,float seconds){
+ if(kind<.5)return vec3(.005,.008,.012);
+ float x=uv.x,y=uv.y,t=seconds;
+ if(kind>1.5){
+   // Laptop editor, moving caret and scrolling syntax-highlighted text.
+   vec3 c=mix(vec3(.012,.025,.055),vec3(.03,.11,.19),y);
+   if(x<.22)c=vec3(.03,.056,.097);
+   if(y>.89||y<.056)return vec3(.025,.41,.66);
+   float line=floor(y*13.)+floor(t*.76);
+   float len=fract(sin(line*54.21)*917.41);
+   float u=fract(t*.37);
+   if(x>.26&&x<.45+.49*len&&fract(y*13.)<.38)
+     c=mix(vec3(.23,.91,.93),vec3(1.,.5,.16),step(.52,len));
+   if(x<.17&&x>.044&&fract(y*10.)<.36)c=vec3(.21,.35,.52);
+   if(y>.18&&y<.27&&abs(x-.3-u*.5)<.02)c=vec3(1.);
+   return c;
+ }
+ // A sunset cruise. Distant ridges, foreground water and a moving sail.
+ float day=.5+.5*sin(t*.29);
+ float sun=.5+.22*cos(t*.13);
+ vec3 c=mix(vec3(1.,.37,.12),vec3(.04,.31,.69),smoothstep(.24,.99,y));
+ c=mix(c,vec3(.89,.31,.56),day*.34);
+ float r=length((uv-vec2(sun,.61+.08*day))*vec2(1.78,1.));
+ c+=vec3(1.,.71,.32)*(.28*exp(-r*6.)+1.-smoothstep(.09,.102,r));
+ float ridge=.43+.09*sin(x*12.+t*.23)+.05*cos(x*24.+t*.46);
+ if(y<ridge)c=vec3(.055,.082,.183);
+ if(y<.35){
+   float ripple=sin(131.*y+4.*sin(12.*x+9.*y+t)+t*2.);
+   c=mix(vec3(.01,.07,.19),vec3(.2,.52,.77),y*2.8)+vec3(.86,.34,.07)*exp(-16.*abs(x-sun+.075*ripple));
+ }
+ vec2 p=uv-vec2(fract(t*.069)*1.35-.18,.2+.014*sin(t*2.));
+ if(abs(p.x)<.085&&abs(p.y)<.021)c=vec3(.022);
+ if(p.y>.03&&p.y<.26&&abs(p.x)<(.26-p.y)*.31)c=vec3(.99,.96,.81);
+ return c;
+}
+float surfaceDistance;
 vec3 traceStack(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,float mode){
  bool farView=region.z<.5;
  float yaw=degrees(atan(-rd.x,-rd.z));
@@ -227,6 +277,7 @@ vec3 traceStack(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,float mode){
    best=mix(best,hit,weight/sum);
  }
  if(best.a==0.)best=uncovered(photos,region,ro,rd,farView);
+ surfaceDistance=best.a;
  if(mode==2.)return vec3(clamp(1.-best.a/10.6,0.,1.));
  if(mode==1.)return vec3((tile+.5)*.2,.5);
  return best.rgb;
@@ -234,6 +285,7 @@ vec3 traceStack(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,float mode){
 const photoShader=`
 uniform sampler2D stack,distant;
 uniform vec4 districtCell;
+uniform vec4 device,deviceInfo;
 uniform float coarseMix;
 uniform float side,reveal,lum;
 uniform vec4 region;
@@ -245,9 +297,24 @@ void main(){
  vec3 origin=side>.5?vec3(4.,p.y,-p.x):vec3(p.xy,2.8);
  vec3 dir=side>.5?vec3(ray.z,ray.y,-ray.x):ray;
  vec3 color=traceStack(stack,region,origin,dir,reveal);
+ float hit=surfaceDistance;
  if(coarseMix>0.&&reveal==0.){
    vec3 coarse=traceStack(distant,districtCell,origin,dir,0.);
    color=mix(color,coarse,coarseMix);
+ }
+ // Project the embedded screen in room coordinates. Only overwrite
+ // samples that agree with its measured depth, including at the corner.
+ if(device.w>0.&&reveal==0.){
+   vec3 normal=vec3(deviceInfo.x,0.,deviceInfo.y);
+   float denom=dot(dir,normal);
+   if(denom<-.055){
+     float t=dot(device.xyz-origin,normal)/denom;
+     vec3 v=origin+dir*t-device.xyz;
+     vec2 st=vec2(dot(v,vec3(normal.z,0.,-normal.x)),v.y*16./9.)/device.w+.5;
+     if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))&&
+        t>0.&&abs(hit-t)*abs(denom)<(region.z>.5?.115:.29))
+       color=programColor(st,deviceInfo.z,deviceInfo.w);
+   }
  }
  color=max(1.055*pow(color,vec3(1./2.4))-.055,vec3(0.));
  float glare=.025+.16*pow(1.-abs(ray.z),3.);
@@ -262,7 +329,7 @@ function compact(t){
  return t
 }
 function atlas(){
- if(!district)district=compact(loader2.load('art/fields/district.webp?v=27',redraw));
+ if(!district)district=compact(loader2.load('art/fields/district.webp?v=29',redraw));
  return district
 }
 function release(id,e){
@@ -271,7 +338,7 @@ function release(id,e){
  e.t.dispose();e.t.image?.close();e.t.image=null
 }
 function reserve(id){
- // Life visits visible rooms in ascending distance. Protect only rooms
+ // Life visits visible rooms in priority order. Protect only rooms
  // already selected this frame, including requests still in flight.
  if(detail.size>=limit){
    const victim=[...detail].find(([,a])=>a.tick!==tick);
@@ -279,7 +346,7 @@ function reserve(id){
    release(...victim)
  }
  const t=compact(new T.Texture()),controller=new AbortController();
- t.name='art/fields/'+id+'.webp?v=27';t.flipY=false;
+ t.name='art/fields/'+id+'.webp?v=29';t.flipY=false;
  const e={t,controller,bindings:new Set(),tick};detail.set(id,e);
  e.ready=fetch(t.name,{signal:controller.signal}).then(r=>{
    if(!r.ok)throw Error('Stack '+id+' HTTP '+r.status);
@@ -302,7 +369,9 @@ function stats(){
 function windowPane(pane,room,isolated=false){
  const u=pane.material.uniforms,id=room.id;
  let entry=detail.get(id);
- if(isolated||room.distance<(entry?17:14)){
+ // Prefetch by projected width, with a bounded range and hysteresis.
+ const range=room.range??34;
+ if(isolated||room.distance<(entry?range+6:range)){
    if(!entry&&!(retry.get(id)>performance.now()))entry=reserve(id);
    if(entry)entry.tick=tick
  }
@@ -314,12 +383,18 @@ function windowPane(pane,room,isolated=false){
    if(!isolated&&district?.image){
      // Blend only during the handoff. Both samplers reuse resident textures.
      const elapsed=settings.playing?(performance.now()-entry.loaded)/240:1;
-     const f=Math.min(1,elapsed,Math.max(0,(17-room.distance)/3));
+     const f=Math.min(1,elapsed,Math.max(0,(range+6-room.distance)/6));
      u.coarseMix.value=1-f*f*(3-2*f);
      if(f<1)u.distant.value=district
    }
  }else{
    u.stack.value=atlas();u.region.value.copy(u.districtCell.value)
+ }
+ const panel=displays[id];
+ if(panel){
+   const [type,x,y,z,width,yaw]=panel;
+   u.device.value.set(x,y-2,z,width);
+   u.deviceInfo.value.set(Math.sin(yaw),Math.cos(yaw),room.screenOff?0:type,clock2+id*1.76)
  }
  u.lum.value=settings.lights&&room.power!=='off'?1:.19;
  u.reveal.value=settings.layers??0;

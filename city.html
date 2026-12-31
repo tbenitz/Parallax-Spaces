@@ -41,7 +41,7 @@
  <a href="crowd.html"><img src="art/52.webp" alt=""><span>Crowd benchmark<small>3D vs. depth slices</small></span></a>
  <a href="city.html?scene=53"><img src="art/52.webp" alt=""><span>Live concert<small>400 animated people</small></span></a>
  <a href="compare.html?tab=furniture"><img src="art/world-building/63.webp" alt=""><span>Furniture<small>3D turntable</small></span></a>
- <a id="roomLink" href="room.html"><img src="art/12.webp" alt=""><span>3D rooms<small>Separate viewer</small></span></a>
+ <a id="roomLink" href="room.html"><img src="art/12.webp" alt=""><span>3D rooms<small>Legacy viewer</small></span></a>
  <a href="wall.html"><img src="art/side/6.webp" alt=""><span>Façade<small>Nine windows</small></span></a>
  <a id="galleryLink" href="gallery.html"><img src="art/54.webp" alt=""><span>Original gallery<small>70 illustrated scenes</small></span></a>
  <button id="renderLink" data-i="tune">Rendering &amp; activity</button>
@@ -60,6 +60,7 @@
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
  <label id="peel">Window view <select id="layers"><option value="0">Reconstructed</option><option value="2">Depth</option><option value="1">Camera regions</option></select></label>
  <div id="roomState">
+ <label id="deviceLine"><span id="deviceLabel">Screen</span><select id="devicePower"><option value="on">On</option><option value="off">Off</option></select></label>
  <label id="powerLine">Room lights<select id="statepower"><option value="on">On</option><option value="off">Off</option></select></label>
 </div>
  <div id="concertSettings" hidden>
@@ -69,7 +70,7 @@
  <label>Resolution<select id="resolution"><option value="0">Automatic</option><option value=".55">Economy</option><option value="1">High</option></select></label>
  <label><span>Performance display</span><input type="checkbox" id="stats"></label>
  <p id="summary"></p>
- <div class="links"><a href="gallery.html">Gallery</a><a href="room.html" id="solo">Separate 3D viewer</a><a href="wall.html">Façade</a></div>
+ <div class="links"><a href="gallery.html">Gallery</a><a href="room.html" id="solo">Legacy 3D viewer</a><a href="wall.html">Façade</a></div>
 </dialog>
 <dialog id="guide"><div class="head"><h2>Explore at your pace</h2><button data-i="close" aria-label="Close"></button></div>
  <p>Drag to look around. Use the scroll wheel to zoom or move. Tap the location name to jump to any room or outdoor space.</p>
@@ -79,6 +80,6 @@
 <output id="perf" hidden></output>
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
 <script src="vendor/three.min.js"></script><script src="catalog.js"></script><script src="cast.js?v=5"></script><script src="scene.js?v=5"></script>
-<script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=28"></script><script src="city/cost.js?v=27"></script><script src="city/rgbd.js?v=28"></script>
-<script src="city/streets.js?v=27"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=23"></script><script src="city/life.js?v=28"></script><script src="city/motion.js?v=5"></script><script src="city/tours.js?v=23"></script><script src="city/explore.js?v=28"></script>
+<script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=28"></script><script src="city/cost.js?v=29"></script><script src="city/displays.js?v=29"></script><script src="city/rgbd.js?v=29"></script>
+<script src="city/streets.js?v=27"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=23"></script><script src="city/life.js?v=29"></script><script src="city/motion.js?v=5"></script><script src="city/tours.js?v=23"></script><script src="city/explore.js?v=29"></script>
 </body></html>

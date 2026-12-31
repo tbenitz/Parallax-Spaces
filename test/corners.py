@@ -80,7 +80,7 @@ def upload(name,width,height):
     g.glTexImage2D(3553,0,35907,width,height,0,6408,5121,raw)
 for far in (False,True):
     if far:
-        upload('district',1600,450)
+        upload('district',2400,300)
     total=failed=recovered=0
     for room in (0,6,4):
         if far:
@@ -105,3 +105,24 @@ for far in (False,True):
             recovered+=sum(r<90 and green>220 for r,green in zip(raw[::4],raw[1::4]))
     print('district' if far else 'near',total,'pixels',recovered,'background hits',failed,'unresolved')
     assert recovered>0 and failed==0
+
+# The depth debug colors are constant. Only visible screen pixels can change.
+uniform('region',0,0,1,1)
+for room,kind,device,yaw in [(12,1,(0,-.18,-2.55,2.46),0),(18,2,(.1,-.945,.44,.56),-.28)]:
+    from math import sin,cos
+    upload(str(room),1280,720)
+    uniform('device',*device)
+    for angle in (0,45):
+        uniform('x',radians(angle))
+        def frame(time,power):
+            uniform('deviceInfo',sin(yaw),cos(yaw),power,time)
+            g.glClear(16384)
+            for side in (0,1):
+                uniform('side',side)
+                g.glDrawArrays(5,0,4)
+            g.glReadPixels(0,0,W,H,6408,5121,buf)
+            return buf.raw
+        a,b=frame(1,kind),frame(8,kind)
+        changed=sum(a[i:i+3]!=b[i:i+3] for i in range(0,len(a),4))
+        print(room,angle,changed,'animated pixels')
+        assert 3<changed<5000 and frame(1,0)==frame(8,0)

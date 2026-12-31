@@ -14,7 +14,7 @@ global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.in
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
-for(let k of ['catalog','cast','scene','city/sizes','city/sets','city/core','city/cost','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
+for(let k of ['catalog','cast','scene','city/sizes','city/sets','city/core','city/cost','city/displays','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -53,7 +53,7 @@ for(const p of places.filter(p=>!p.out)){
  for(let i=0;i<200&&Fields.stats().pending;i++)await new Promise(resolve=>setTimeout(resolve,5));
  cb(time+=90);
  const stats=Fields.stats();
- if(stats.ready>3||stats.bytes!==stats.ready*1280*720*4||stats.shared!==1600*450*4)throw Error('Window budget '+JSON.stringify(stats));
+ if(stats.ready>3||stats.bytes!==stats.ready*1280*720*4||stats.shared!==2400*300*4)throw Error('Window budget '+JSON.stringify(stats));
  const draws=[];
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
@@ -66,6 +66,11 @@ for(const p of places.filter(p=>!p.out)){
 if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');
 if(new Set(storefrontOrder).size!==50)throw Error('Duplicate rooms');
 console.log(windows,'windows, 2 triangles each. No indoor meshes or actors.');
+go(12);cb(time+=90);
+for(const [power,type] of [["on",1],["off",0],["on",1]]){
+ els.devicePower.onchange({target:{value:power}});cb(time+=90);
+ if(places[12].panes.some(p=>p.material.uniforms.deviceInfo.value.z!==type))throw Error("TV switch");
+}
 go(12);els.statepower.onchange({target:{value:'off'}});go(3);go(12);cb(time+=90);
 if(places[12].panes.some(p=>p.material.uniforms.lum.value>.3))throw Error('Room power');
 for(const quality of ['field','depth','auto','mesh']){

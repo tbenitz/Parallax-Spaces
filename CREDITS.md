@@ -39,4 +39,4 @@ The earlier gallery artwork is preserved for the original modes.
 
 The art/world-building collection contains 64 new transparent generated photographic-style assets, four interior-only panoramic exposures and an extra generated atlas of occupants, electronics and fabrics. The animated concert slices are baked from the two CC0 spectator rigs credited above.
 
-The default city uses 38 earlier generated room images and 12 new generated interiors in art/room-stacks/sources. The multiview baker combines that artwork with the matching side materials, floor textures and credited furniture models. The separate object cutout collection is retained for reuse.
+The current Explorer bakes 50 modeled source sets with the credited furniture and surface maps, custom shelving, fixtures and stock from city/interiors.js, and procedural screens. The original room imagery and side panels remain in the legacy demos. The separate object cutout collection is retained for reuse.
