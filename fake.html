@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Office tower — fake interiors</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e1116;color:#e8e4dc;font:14px/1.4 system-ui,sans-serif}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;pointer-events:none}
+  #hud b{font-size:15px}
+  #hud span{opacity:.7}
+  #rooms{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;pointer-events:auto}
+  #rooms button{background:#1a1e26;color:#e8e4dc;border:1px solid #2c3340;border-radius:8px;padding:8px 12px;cursor:pointer}
+  #rooms button.on{background:#d8b36a;color:#1a1408;border-color:#d8b36a}
+  #hint{position:fixed;right:16px;bottom:18px;opacity:.55;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div><b>Office tower</b><br><span id="name">Private office</span></div></div>
+<div id="rooms"></div>
+<div id="hint">Drag to look · A / D to walk the facade</div>
+<script src="vendor/three.min.js"></script>
+<script>
+const rooms = [
+  { id:'office', name:'Private office', src:'fake/rooms/office.jpg', side:'fake/rooms/office-side.jpg', y:6.2, z:-18, w:5.4, h:3.2, depth:7 },
+  { id:'open', name:'Open plan', src:'fake/rooms/openplan.jpg', y:14.6, z:-6, w:8.8, h:3.2, depth:8 },
+  { id:'conf', name:'Conference', src:'fake/rooms/conference.jpg', y:23, z:6, w:6.4, h:3.2, depth:7 },
+  { id:'exec', name:'Executive', src:'fake/rooms/executive.jpg', y:31.4, z:-10, w:6.6, h:3.4, depth:7.5 },
+  { id:'kitchen', name:'Pantry', src:'fake/rooms/kitchen.jpg', y:39.8, z:8, w:5.2, h:3.0, depth:6 }
+];
+
+const vert = `
+varying vec3 vLocal;
+varying vec3 vCam;
+void main(){
+  vLocal = position;
+  vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+// The post's trick: one flat quad, a stack of depth planes of one photo.
+// t = nearest((side * size - ro) / rd); color = photo(ro + rd * t)
+const frag = `
+precision highp float;
+uniform sampler2D roomMap;
+uniform vec2 winSize;
+uniform float roomDepth;
+varying vec3 vLocal;
+varying vec3 vCam;
+
+vec3 sampleRoom(vec2 uv){
+  return texture2D(roomMap, clamp(uv, 0.001, 0.999)).rgb;
+}
+
+void main(){
+  vec3 ro = vCam;
+  vec3 rd = normalize(vLocal - vCam);
+  float hx = winSize.x * 0.5;
+  float hy = winSize.y * 0.5;
+  float best = 1e9;
+  vec3 color = sampleRoom(vec2(0.5));
+
+  if (rd.z < -1e-4) {
+    // Far wall of the room. The whole photograph lives here.
+    float tb = (-roomDepth - ro.z) / rd.z;
+    vec3 hb = ro + rd * tb;
+    if (tb > 0.001 && abs(hb.x) <= hx && abs(hb.y) <= hy) {
+      best = tb;
+      color = sampleRoom(vec2(hb.x / winSize.x + 0.5, hb.y / winSize.y + 0.5));
+    }
+    // Floor plane. Nearer than the wall, so it slides in front when you move.
+    if (rd.y < 0.0) {
+      float t = (-hy - ro.y) / rd.y;
+      vec3 h = ro + rd * t;
+      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.x) <= hx) {
+        best = t;
+        color = sampleRoom(vec2(h.x / winSize.x + 0.5, 0.06 + (-h.z / roomDepth) * 0.28));
+      }
+    }
+    // Ceiling plane.
+    if (rd.y > 0.0) {
+      float t = (hy - ro.y) / rd.y;
+      vec3 h = ro + rd * t;
+      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.x) <= hx) {
+        best = t;
+        color = sampleRoom(vec2(h.x / winSize.x + 0.5, 0.94 - (-h.z / roomDepth) * 0.08));
+      }
+    }
+    // Side walls. Only a corner room has a second photograph; these are the return walls of the same photo.
+    if (rd.x < 0.0) {
+      float t = (-hx - ro.x) / rd.x;
+      vec3 h = ro + rd * t;
+      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.y) <= hy) {
+        best = t;
+        color = sampleRoom(vec2(0.04 + (-h.z / roomDepth) * 0.18, h.y / winSize.y + 0.5));
+      }
+    }
+    if (rd.x > 0.0) {
+      float t = (hx - ro.x) / rd.x;
+      vec3 h = ro + rd * t;
+      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.y) <= hy) {
+        best = t;
+        color = sampleRoom(vec2(0.96 - (-h.z / roomDepth) * 0.18, h.y / winSize.y + 0.5));
+      }
+    }
+  }
+  color *= mix(1.0, 0.72, clamp(best / (roomDepth + 3.0), 0.0, 1.0));
+  gl_FragColor = vec4(color, 1.0);
+}`;
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fb4d4);
+scene.fog = new THREE.FogExp2(0xb7c9d8, 0.006);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 400);
+let pos = new THREE.Vector3(4.2, 1.62, -18);
+let yaw = -Math.PI / 2, pitch = 0.02;
+camera.rotation.order = 'YXZ';
+
+scene.add(new THREE.HemisphereLight(0xd7e8f8, 0x8a8174, 1.15));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.5);
+sun.position.set(-24, 36, 16);
+scene.add(sun);
+
+const FACE = 9.2;
+const tower = new THREE.Mesh(
+  new THREE.BoxGeometry(16, 52, 48),
+  new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.55, metalness: 0.35 })
+);
+tower.position.set(FACE + 8, 26, 0);
+scene.add(tower);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x6d7278, roughness: 0.9 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+const walk = new THREE.Mesh(
+  new THREE.PlaneGeometry(8, 60),
+  new THREE.MeshStandardMaterial({ color: 0xb7b2a8, roughness: 0.85 })
+);
+walk.rotation.x = -Math.PI / 2;
+walk.position.set(5.4, 0.02, 0);
+scene.add(walk);
+
+const loader = new THREE.TextureLoader();
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.4, metalness: 0.5 });
+const panes = [];
+
+function photo(url) {
+  const map = loader.load(url);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+function addPane(src, x, y, z, w, h, depth, rotY) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      roomMap: { value: photo(src) },
+      winSize: { value: new THREE.Vector2(w, h) },
+      roomDepth: { value: depth }
+    },
+    vertexShader: vert,
+    fragmentShader: frag
+  });
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  pane.position.set(x, y, z);
+  pane.rotation.y = rotY;
+  scene.add(pane);
+  const t = 0.04;
+  const frame = (sx, sy, px, py) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, t), frameMat);
+    if (rotY) m.position.set(x + py, y + px, z);
+    else m.position.set(x, y + py, z + px);
+    scene.add(m);
+  };
+  frame(t, h + 0.14, -w / 2, 0);
+  frame(t, h + 0.14, w / 2, 0);
+  frame(w + 0.14, t, 0, h / 2);
+  frame(w + 0.14, t, 0, -h / 2);
+  panes.push(pane);
+}
+
+for (const r of rooms) {
+  addPane(r.src, FACE - 0.06, r.y, r.z, r.w, r.h, r.depth, -Math.PI / 2);
+  if (r.side) {
+    addPane(r.side, FACE + r.w / 2, r.y, -24.02, r.w, r.h, r.depth, 0);
+  }
+}
+
+const bar = document.getElementById('rooms');
+const nameEl = document.getElementById('name');
+for (const r of rooms) {
+  const b = document.createElement('button');
+  b.textContent = r.name;
+  b.onclick = () => {
+    pos.set(4.2, 1.62, r.z);
+    yaw = -Math.PI / 2;
+    pitch = Math.atan2(r.y - 1.62, FACE - 4.2) * 0.35;
+    nameEl.textContent = r.name;
+    for (const n of bar.children) n.classList.toggle('on', n === b);
+  };
+  bar.appendChild(b);
+}
+bar.firstChild.classList.add('on');
+
+const keys = new Set();
+addEventListener('keydown', e => keys.add(e.code));
+addEventListener('keyup', e => keys.delete(e.code));
+let dragging = false, lx = 0, ly = 0;
+canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+addEventListener('pointerup', () => dragging = false);
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  yaw -= (e.clientX - lx) * 0.004;
+  pitch = Math.max(-0.6, Math.min(0.7, pitch - (e.clientY - ly) * 0.003));
+  lx = e.clientX; ly = e.clientY;
+});
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+function tick() {
+  const speed = keys.has('ShiftLeft') ? 0.18 : 0.09;
+  const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  if (keys.has('KeyW') || keys.has('ArrowUp')) pos.addScaledVector(fwd, speed);
+  if (keys.has('KeyS') || keys.has('ArrowDown')) pos.addScaledVector(fwd, -speed);
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) pos.addScaledVector(right, -speed);
+  if (keys.has('KeyD') || keys.has('ArrowRight')) pos.addScaledVector(right, speed);
+  pos.x = Math.min(7.4, Math.max(1.2, pos.x));
+  pos.z = Math.min(22, Math.max(-22, pos.z));
+  camera.position.copy(pos);
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
