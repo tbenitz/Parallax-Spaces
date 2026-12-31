@@ -88,7 +88,7 @@ vec3 displayRGB(vec3 c){
 }
 vec4 overlay(sampler2D tex,vec2 uv){
  if(any(greaterThan(abs(uv-.5),vec2(.5))))return vec4(0.);
- vec4 a=texture2D(tex,uv);
+ vec4 a=textureLod(tex,uv,0.);
  return vec4(displayRGB(a.rgb),a.a);
 }
 vec3 wall(bool side,vec2 uv){
@@ -100,7 +100,10 @@ vec3 wall(bool side,vec2 uv){
    b=(cell+(vec2(4.)+uv*vec2(224.,160.))/vec2(232.,168.))*.1;
    s=b-vec2(0.,.5);
  }
- vec3 c=side?texture2D(sideMap,s).rgb:texture2D(backMap,b).rgb;
+ // Surface selection diverges at box edges. Use explicit mip levels so
+ // adjacent pixels on different planes cannot affect the footprint.
+ float level=clamp(log2(max(1.,-vz*(wallHeight>0.?.12:.046))),0.,wallHeight>0.?5.:2.);
+ vec3 c=side?textureLod(sideMap,s,level).rgb:textureLod(backMap,b,level).rgb;
  float seam=side?1.-uv.x:uv.x;
  float ao=(1.-.35*exp(-23.*seam))*(1.-.26*exp(-18.*uv.y))*(1.-.19*exp(-14.*(1.-uv.y)));
  return displayRGB(c*ao)*(side?vec3(.93,.9,.85):vec3(1.,.97,.94));
@@ -123,7 +126,7 @@ void main(){
    vec2 uv=hit.xz/vec2(8.,5.6)+.5;
    float ao=smoothstep(0.,.13,min(uv.x,uv.y));
    if(rd.y<0.){
-    c=displayRGB(texture2D(groundMap,uv).rgb)*vec3(.64,.49,.44)*(.61+.39*ao);
+    c=displayRGB(textureLod(groundMap,uv,1.5).rgb)*vec3(.64,.49,.44)*(.61+.39*ao);
     c*=1.-.25*exp(-2.2*pow(abs(abs(hit.x)-2.17),2.)-3.*pow(abs(abs(hit.z)-1.69),2.));
    }else{
     float beam=abs(fract(hit.z/1.2+.5)-.5);
@@ -167,7 +170,7 @@ void main(){
  vec3 ray=normalize(p-eye);
  vec3 right=vec3(faceNormal.z,0.,-faceNormal.x);
  vec3 r=ray.x*right+vec3(0.,ray.y,0.)-ray.z*faceNormal;
- vec3 reflected=texture2D(reflectionMap,vec2(atan(r.x,r.z)*.68,.71-r.y*.88)).rgb;
+ vec3 reflected=textureLod(reflectionMap,vec2(atan(r.x,r.z)*.68,.71-r.y*.88),1.).rgb;
  c=mix(c*lum,reflected*.88+vec3(.075,.103,.14),.075+.29*pow(max(0.,1.-abs(ray.z)),3.));
  gl_FragColor=vec4(mix(c,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
 }
