@@ -28,7 +28,7 @@ function title(p){
 }
 // Share the same low-resolution pair used by the upper floors until both
 // close-up textures arrive. Avoid keeping all 100 full-size textures resident.
-const interiors=picture('art/interiors.webp');
+let interiors;
 function updateWalls(p,close){
   if(close&&!p.wallPair){
     const pair=p.wallPair={ready:0,maps:[]};
@@ -290,6 +290,7 @@ function animate(p,t,focused){
 function update(){
  const quad=settings.detail==='quad';roomFixtures.visible=!quad;
  if(!quad&&!built){
+   interiors=picture('art/interiors.webp');
    for(const p of places)if(!p.out){fixtures(p);shadows(p)}
    consolidate(roomFixtures);built=true
  }
@@ -312,9 +313,7 @@ function update(){
      const dx=cam.position.x-p.x,dz=cam.position.z-p.z;
      if(dx*cos(p.a)-dz*sin(p.a)<4&&dx*sin(p.a)+dz*cos(p.a)<2.8)p.g.visible=false
    }
-   if(!p.out){
-     if(!windowOnly||!p.g.visible||d>=52)Performers.expose(p,false)
-   }
+
    if(!p.g.visible)continue;
    const near=d<(p.out?26:14),want=(settings.detail==='mesh'||(settings.detail==='auto'||quad&&p.out)&&near)&&d<43&&hi++<4;
    const focused=p.id===focusId;
@@ -323,9 +322,9 @@ function update(){
    p.live.visible=!!use;
    const tex=!windowOnly&&d<(p.out?70:53)&&!use&&interest++<5?Fields.fetchField(p.id,tick):null;
    p.sign.color.setHex(settings.lights?0xffffff:0x666679);
-   if(d<52)animate(p,clock2,focused);
+   if(!windowOnly&&d<52)animate(p,clock2,focused);
    else if(p.fig){if(p.lead)p.lead.root.visible=false;if(p.brush)p.brush.root.visible=false;if(p.crowd)p.crowd.root.visible=false;if(p.sliced)p.sliced.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
-   if(windowOnly&&d<52)Performers.expose(p,!!p.fig);
+
    for(const [opening,pane] of p.panes.entries()){
     pane.visible=windowOnly||!!tex;
     if(windowOnly){
@@ -335,7 +334,7 @@ function update(){
       if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
     }
    }
-   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · '+(p.actorVisible||p.propsVisible?'3D depth pass':'2 triangles/window'):use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
+   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)
 }

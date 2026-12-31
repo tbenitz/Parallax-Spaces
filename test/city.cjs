@@ -52,44 +52,17 @@ for(const p of places.filter(p=>!p.out)){
  const draws=[];
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
- cb(time+=90);if(!draws.every(n=>n.material.uniforms.effectMap.value===p.fx.tex))throw Error('Unshared layers');
- if(p.rear||p.side||p.shadows||p.fig.n.isMesh||p.fx.n.isMesh)throw Error('Room fixtures in stack');
- for(const [i,n] of draws.entries()){
-   const m=n.material,u=m.uniforms;
-   if(u.cards.value.length!==6||u.hero.value.name!=='art/world-building/'+(p.id===12?19:p.id)+'.webp'||u.farPhoto.value!==draws[0].material.uniforms.farPhoto.value||u.hero.value!==draws[0].material.uniforms.hero.value)throw Error('Missing stack layer '+p.id);
-   if(/resolveView|returnPhoto|sideCrop|groundMap|backMap|sideMap|edge-ro/.test(m.fragmentShader))throw Error('Box or capture code in stack');
- }
+ if(p.rear||p.side||p.shadows||p.fig||p.fx||p.actorTarget||p.props||p.live.visible)throw Error('Indoor overlay '+p.id);
  const [a,b]=draws.map(n=>n.material.uniforms);
- for(const k of ['lum','fanMode','tvSlot','person','curtain','lifeMap','seat'])if(a[k].value!==b[k].value)throw Error('Mismatched '+k);
- if(![12,13,14,15,17,42,43,46].includes(p.id)&&a.curtain.value)throw Error('Business curtain');
+ if(a.stack.value!==b.stack.value||a.stack.value.name!=='art/room-stacks/'+p.id+'.webp')throw Error('Missing shared stack '+p.id);
+ if(/resolveView|actorMap|farPhoto|atan\(|sideCrop|groundMap|backMap|sideMap|cards/.test(draws[0].material.fragmentShader))throw Error('Non-stack shader');
  windows+=draws.length
 }
 if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');
-console.log(windows,'windows, 2 triangles each. No complete room meshes requested.');
-go(12);els.activity.onchange({target:{value:'read'}});go(3);go(12);
-if(settings.act!=='read')throw Error('Activity changed');
-els.statecurtains.onchange({target:{value:'closed'}});els.statetv.onchange({target:{value:'on'}});
-els.statepower.onchange({target:{value:'off'}});cb(time+=100);
-for(const pane of places[12].panes){
- const u=pane.material.uniforms;
- if(u.curtain.value<4||u.tvSlot.value!==0||u.lum.value>.3)throw Error('Independent settings')
-}
-// Load the same skeletal sources as the browser and check the offscreen layer.
-require('../vendor/GLTFLoader.js');
-THREE.ImageBitmapLoader.prototype.load=function(url,ready){ready({width:1,height:1})};
-await Promise.all(['gray','lilac'].map(k=>vm.runInThisContext(fs.readFileSync('room/'+k+'.js','utf8'))));
-go(0);cb(time+=90);
-const cafe=places[0];
-await Models.load('table');await Models.load('laptop');await new Promise(r=>setImmediate(r));
-cb(time+=90);
-const computer=cafe.props.get('table').getObjectByName('Open laptop');
-const bounds=new THREE.Box3().setFromObject(computer),size=bounds.getSize(new THREE.Vector3());
-if(size.x>.48||size.y<.2||size.y>.31||size.z>.5||Math.abs(bounds.min.y-.72)>.005)throw Error('Laptop dimensions '+JSON.stringify(bounds));
-const [a,b]=cafe.panes.map(n=>n.material.uniforms);
-if(!a.actorAlpha.value||!a.hasProps.value||!a.actorDepth.value?.isDepthTexture||a.actorDepth.value!==b.actorDepth.value||a.actorMap.value!==b.actorMap.value)throw Error('Missing shared model pass');
-els.models.onchange({target:{checked:false}});cb(time+=90);
-if(a.hasProps.value||!a.actorAlpha.value)throw Error('Actor must be independent of foreground');
-console.log('Shared 3D actor and furniture depth pass verified');
+if(new Set(storefrontOrder).size!==50)throw Error('Duplicate rooms');
+console.log(windows,'windows, 2 triangles each. No indoor meshes or actors.');
+go(12);els.statepower.onchange({target:{value:'off'}});go(3);go(12);cb(time+=90);
+if(places[12].panes.some(p=>p.material.uniforms.lum.value>.3))throw Error('Room power');
 checkedStack=false;settings.detail='auto';
 cb(time+=90);
 for(let p of places){

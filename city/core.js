@@ -109,6 +109,8 @@ function addPlace(id,x,z,a){
  const g=group(world,x,.14,z,a);
  places[id]={id,x,z,a,s:SPACES[id],g,out:id>49,items:layout(id),distance:Infinity}
 }
+// Stable catalog IDs distributed by subject and color similarity.
+const storefrontOrder=[0,2,10,12,39,29,7,21,44,48,3,9,19,23,34,1,32,22,37,20,36,18,49,43,40,14,31,45,6,13,41,26,33,42,47,28,27,46,38,17,16,30,5,15,11,25,24,8,4,35];
 let shopIndex=0,parkIndex=50;
 for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++){
  const x=i*40,z=j*40,h=(i+3)+7*(j+2);
@@ -124,7 +126,7 @@ for(let b of cityBlocks){
  for(let j=0;j<4;j++){
    if(n>=10&&j%2)continue;
    const a=j*Math.PI/2,u=transformPoint({x:b.x,z:b.z,a},6,0,7.2);
-   addPlace(shopIndex++,u.x,u.z,a)
+   addPlace(storefrontOrder[shopIndex++],u.x,u.z,a)
  }
 }
 

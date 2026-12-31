@@ -35,27 +35,17 @@ function togglePause(){
  b.innerHTML=icon(settings.playing?'pause':'play');b.title=txt;b.setAttribute('aria-label',txt)
 }
 settings.playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;togglePause();
-const switches=['power','fan','tv','laptop','guests','curtains'];
-for(const key of switches)$('state'+key).onchange=e=>{
- const room=places[focusId],style=Fields.furnishing(room);
- if(key==='curtains'&&!style.home)return;
- style[key]=e.target.value;
- if(key==='guests'||settings.act===key){
-   room.activity=settings.act=$('activity').value='mix';
-   if(key==='guests'&&style.guests!=='empty'&&!settings.people)$('peopleCity').click()
- }
- if(key==='power'&&style.power==='on'&&!settings.lights)$('light').click();
+$('statepower').onchange=e=>{
+ places[focusId].power=e.target.value;
+ if(e.target.value==='on'&&!settings.lights)$('light').click();
  redraw()
 };
 function panelInfo(){
  let p=places[focusId],id=p.id;
  $('peel').style.display=p.out||settings.detail!=='quad'?'none':'';
  $('roomState').hidden=p.out||settings.detail!=='quad';
- if(!p.out){
-  const style=Fields.furnishing(p);
-  for(const key of switches)$('state'+key).value=style[key];
-  $('curtainsLine').style.display=style.home?'':'none'
- }
+ $('activityLine').style.display=p.out||settings.detail!=='quad'?'':'none';
+ $('statepower').value=p.power||'on';
  $('concertSettings').hidden=id!==52;
  $('placeName').textContent=p.s.name;
  $('solo').href='room.html?scene='+(p.out?1:id+1);
@@ -65,7 +55,7 @@ function panelInfo(){
  $('roomLink').href=$('solo').href;
  $('galleryLink').href='gallery.html?scene='+(id+1);
  $('compare').href='compare.html?scene='+(p.out?1:id+1);
- $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Settings apply to this room and both windows. The toolbar controls lights and people across the city.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
+ $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Each window samples six masked layers from a single room image. People and activities are outdoors only.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
  document.title=p.s.name+' · Parallax City';
  const url=new URL(location.href);url.searchParams.set('scene',id+1);if(touring())url.searchParams.set('mode',mode);
  history.replaceState(null,'',url)
@@ -216,8 +206,8 @@ $('quality').onchange=e=>{
 };
 $('guests').onchange=e=>{settings.guests=+e.target.value;redraw()};
 $('layers').oninput=e=>{settings.layers=+e.target.value;$('layerCount').textContent=settings.layers+' / 6';redraw()};
-settings.crowdMode='full';settings.lite=false;settings.models=true;
-$('models').onchange=e=>{settings.models=e.target.checked;redraw()};
+settings.crowdMode='full';settings.lite=false;
+
 $('bodyDetail').onchange=e=>{settings.crowdMode=e.target.value;settings.lite=e.target.value==='lite';redraw()};
 $('moveSpeed').onchange=e=>settings.speed=+e.target.value;
 $('resolution').onchange=()=>resize();
@@ -304,10 +294,6 @@ function render(ms){
  if(document.querySelector('dialog[open]'))dt=0;
  updateCamera(dt);
  if(settings.playing)clock2+=elapsed*rate;
- architecture.glassTower.uniforms.cityTime.value=clock2;
- const tower=architecture.glassTower.uniforms;
- if(settings.people&&!tower.upperActors.value)tower.upperActors.value=Performers.upper();
- tower.cityPeople.value=+(settings.people&&!!tower.upperActors.value);
  architecture.glassTower.uniforms.cityLights.value=+settings.lights;
  Life.update();StreetLife.update();
  renderer.render(world,cam);dirty=false;

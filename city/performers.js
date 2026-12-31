@@ -2,7 +2,7 @@
 // Two shared skeletal rigs. Pose them serially for small camera-aligned
 // exposures indoors and for instanced, fully three-dimensional crowd batches.
 const Performers=(()=>{
- const rigs=[],eyeCam=new T.PerspectiveCamera(45,1,.03,100);
+ const rigs=[];
  function build(gltf){
   const stage=new T.Scene(),actor=gltf.scene,mixer=new T.AnimationMixer(actor);
   const clips=Object.fromEntries(gltf.animations.map(c=>[c.name,mixer.clipAction(c).play().setEffectiveWeight(0)]));
@@ -37,130 +37,7 @@ const Performers=(()=>{
      document.head.append(script)
    }
  }
- const local=new V3(),target=new V3(),clear=new T.Color(),centre=new V3(0,1.25,.8);
- // Towers share 16 azimuths per rig. Bake once with the loaded GLBs so
- // thousands of upper windows need neither skeletons nor per-window buffers.
- let silhouettes;
- function upper(){
-   if(silhouettes)return silhouettes.texture;
-   if(!rigs[0]||!rigs[1]){needActors();return null}
-   const side=128,c=new T.OrthographicCamera(-.95,.95,.95,-.95,.1,10);
-   c.position.set(0,.93,4);
-   const prior=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
-   renderer.getClearColor(clear);
-   silhouettes=new T.WebGLRenderTarget(side*8,side*4);
-   renderer.setClearColor(0,0);renderer.setRenderTarget(silhouettes);renderer.clear();
-   silhouettes.scissorTest=true;
-   for(let j=0;j<32;j++){
-     const rig=rigs[j>>4],x=(j%8)*side,y=(j>>3)*side;
-     silhouettes.viewport.set(x,y,side,side);silhouettes.scissor.copy(silhouettes.viewport);
-     renderer.setRenderTarget(silhouettes);
-     rig.root.position.x=0;rig.root.rotation.y=-(j%16)*Math.PI/8;
-     if(rig.bag)rig.bag.visible=false;
-     rig.pose('parado',j<16?.38:1.6);
-     renderer.render(rig.stage,c)
-   }
-   renderer.setRenderTarget(prior);renderer.setClearColor(clear,alpha);
-   return silhouettes.texture
- }
- // One color + depth exposure per visible room. All depths are in the
- // room's metre space, shared across the two window orientations.
- let display;
- async function laptop(g,y){
-   // The source dimensions describe the closed laptop. Rotate the three
-   // lid parts around the rear hinge, keeping the keyboard on the table.
-   const parts=await Models.load('laptop'),[w,h,d]=dimensions.laptop;
-   const base=group(g,-2.17,y,1.69,.42),lid=group(base,0,.018,-.105);
-   base.name='Open laptop';base.scale.setScalar(.36/w);
-   lid.rotation.x=-1.88;
-   if(!display)display=new T.MeshBasicMaterial({map:drawTexture(320,200,c=>{
-     c.fillStyle='#173249';c.fillRect(0,0,320,200);
-     c.fillStyle='#3c839b';c.fillRect(0,0,320,25);
-     c.fillStyle='#d6e3eb';c.fillRect(18,9,72,6);
-     for(let i=0;i<8;i++){
-       c.fillStyle=i%2?'#57afa7':'#e8b478';
-       const height=[55,67,77,53,64,92,75,108][i];
-       c.fillRect(24+i*21,161-height,13,height)
-     }
-     for(let i=0;i<6;i++){c.fillStyle='#83a5b8';c.fillRect(213,55+i*18,81-i*5,6)}
-   })});
-   for(const [i,{geo,mat}] of parts.entries()){
-     const top=i===5||i===6||i===8;
-     if(i===8)continue;
-     mesh(top?lid:base,geo,mat,0,top?-.018:0,top?.105:0,w,h,d)
-   }
-   const screen=panel(lid,display,0,-.0006,.104,.288,.177);
-   screen.rotation.x=Math.PI/2
- }
- function furnish(p,style){
-   const key=style.laptop;
-   if(!p.props)p.props=new Map();
-   if(!p.props.has(key)){
-     const g=new T.Group();p.props.set(key,g);
-     const items=p.items.filter(o=>o.x<0&&o.z>0&&o.y<2.6&&o.k!=='laptop');
-     const jobs=[];
-     if(key==='none'){
-       for(const o of items)jobs.push(Models.add(g,o,p.id))
-     }else{
-       const desk=key==='desk',height=desk?.78:.72;
-       const kind=desk?'desk':'table';
-       const [w,h,d]=dimensions[kind];
-       const scale=Math.min(height/h,1.93/w,1.3/d);
-       jobs.push(Models.place(g,kind,-2.17,0,1.69,scale*h));
-       jobs.push(laptop(g,scale*h))
-     }
-     Promise.all(jobs).then(()=>{g.ready=true;redraw()}).catch(console.warn)
-   }
-   return p.props.get(key)
- }
- function expose(p,enabled){
-   p.actorVisible=p.propsVisible=false;
-   if(!enabled){p.actorTarget?.dispose();p.actorTarget=null;return}
-   const f=p.fig,rig=rigs[p.id%2],mode=Fields.guests(p),layers=settings.layers??6;
-   const moving=mode==='moving',show=(moving||mode==='idle')&&f?.n.visible&&layers>=3;
-   const furniture=settings.models!==false&&layers>=4;
-   if(!show&&!furniture){p.actorTarget?.dispose();p.actorTarget=null;return}
-   if(!rig){needActors();return}
-   const props=furniture?furnish(p,Fields.furnishing(p)):null;
-   if(!show&&!props?.ready)return;
-   const {stage,pose,root}=rig,x=moving?f.n.position.x:.38+(p.id%3)*.51;
-   root.visible=!!show;
-   root.position.x=x;root.rotation.y=moving?f.yaw:.64;
-   if(show)pose(moving&&f.action==='browse'?'apontar':'parado',clock2+p.id*.7,moving?f.stride:0,f.distance);
-   if(!rig.bag){
-     const bag=rig.bag=group(stage);
-     cuboid(bag,0xbc8047,0,-.28,0,.19,.31,.27);
-     for(const z of [-.08,.08])cuboid(bag,0x634121,0,-.06,z,.013,.15,.012);
-     cuboid(bag,0x634121,0,.01,0,.013,.014,.17);
-     rig.hand=root.getObjectByName('Mao_D')
-   }
-   rig.bag.visible=!!show&&moving&&f.action==='shop';
-   if(rig.bag.visible){rig.hand.getWorldPosition(rig.bag.position);rig.bag.rotation.y=root.rotation.y}
-   if(props?.ready)stage.add(props);
-   p.g.worldToLocal(local.copy(cam.position));
-   eyeCam.position.copy(local);eyeCam.lookAt(centre);
-   const d=local.distanceTo(centre);
-   eyeCam.fov=360/Math.PI*Math.asin(Math.min(.985,3.92/d));
-   eyeCam.near=Math.max(.025,d-4.3);eyeCam.far=d+4.3;
-   eyeCam.aspect=1;
-   if(d<5.7){
-     eyeCam.quaternion.copy(p.g.quaternion).invert().multiply(cam.quaternion);
-     eyeCam.fov=cam.fov;eyeCam.aspect=cam.aspect;eyeCam.near=.04;eyeCam.far=14
-   }
-   eyeCam.updateProjectionMatrix();eyeCam.updateMatrixWorld();
-   p.captureMatrix??=new T.Matrix4();
-   p.captureMatrix.multiplyMatrices(eyeCam.projectionMatrix,eyeCam.matrixWorldInverse);
-   p.clipRange??=new T.Vector2();p.clipRange.set(eyeCam.near,eyeCam.far);
-   const size=d<14?768:d<27?384:192;
-   if(!p.actorTarget){
-     p.actorTarget=new T.WebGLRenderTarget(size,size,{minFilter:T.LinearFilter,depthTexture:new T.DepthTexture(size,size,T.UnsignedIntType)})
-   }else p.actorTarget.setSize(size,size);
-   const alpha=renderer.getClearAlpha(),prior=renderer.getRenderTarget();renderer.getClearColor(clear);
-   renderer.setRenderTarget(p.actorTarget);renderer.setClearColor(0,0);renderer.render(stage,eyeCam);
-   renderer.setRenderTarget(prior);renderer.setClearColor(clear,alpha);
-   if(props?.ready)stage.remove(props);
-   root.visible=true;p.propsVisible=!!props?.ready;p.actorVisible=!!show
- }
+ const local=new V3();
  // Collapse nearby bind-pose vertices while retaining UV seams. Each
  // surviving vertex follows its original skeleton through the whole clip.
  function reduced(src){
@@ -331,5 +208,5 @@ const Performers=(()=>{
    guitar.visible=stage;ball.visible=shoot;
    if(shoot)ball.position.set(.39,.14+.91*Math.abs(Math.sin(t*4)),.27)
  }
- return {audience,expose,rigs,outdoor,upper}
+ return {audience,rigs,outdoor}
 })();

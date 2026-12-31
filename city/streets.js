@@ -48,13 +48,8 @@ const architecture=(()=>{
  });
  const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
- const shared={};
- for(const [key,file] of Object.entries({lifeMap:'life',p0:'far0',p1:'far1',p2:'far2',p3:'far3',library:46,media:19,kitchen:13,office:21,lamp:53,tree:59,chair:63,pendant:56})){
-   const t=picture('art/world-building/'+file+'.webp');
-   t.wrapS=t.wrapT=T.ClampToEdgeWrapping;shared[key]={value:t}
- }
  const glassTower=new T.ShaderMaterial({
-  uniforms:{...shared,upperActors:{value:null},cityLights:{value:1},cityPeople:{value:1},boards:{value:picture('city/wood.jpg')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
+  uniforms:{districtMap:{value:Fields.atlas()},cityLights:{value:1},masonry:{value:picture('city/brick_pavement.jpg',false)}},
   vertexShader:`attribute vec3 grid;varying vec2 local,metres;varying vec3 params,ray,wp;
    void main(){
    mat4 mat=modelMatrix*instanceMatrix;
@@ -62,10 +57,10 @@ const architecture=(()=>{
    metres=vec2(length(mat[0].xyz),length(mat[1].xyz))/grid.xy;local=uv*grid.xy;params=grid;wp=world.xyz;vec3 d=world.xyz-cameraPosition;
    ray=vec3(dot(d,normalize(mat[0].xyz)),d.y,-dot(d,normalize(mat[2].xyz)));
    gl_Position=projectionMatrix*viewMatrix*world;}`,
-  fragmentShader:`uniform sampler2D lifeMap,p0,p1,p2,p3,library,media,kitchen,upperActors,office,lamp,tree,chair,pendant,boards,masonry;uniform float cityTime,cityLights,cityPeople;varying vec2 local,metres;varying vec3 params,ray,wp;
-  vec4 cutout(float id,vec2 uv,float lod){
-   return textureLod(lifeMap,(vec2(mod(id,4.),3.-floor(id/4.))+clamp(uv,.02,.98))*.25,min(lod,3.));
-  }
+  fragmentShader:`uniform sampler2D districtMap,masonry;
+  uniform float cityLights;
+  varying vec2 local,metres;
+  varying vec3 params,ray,wp;
   float hash(vec2 a){return fract(sin(dot(a,vec2(37.589,83.13)))*9173.14);}
   void main(){
    vec2 cell=floor(local);vec2 f=fract(local)-.5;float seed=floor(params.z*100.+.5)*.01;
@@ -82,71 +77,26 @@ const architecture=(()=>{
    if(edge<1.115)c*=1.44;
    if(edge<1.058)c*=.29;
    if(edge<1.){
-    // Crop a metre-scaled stack through each aperture. The facade grid
-    // changes only the mask, never the aspect of an exposure.
-    vec2 start=f*metres;
-    vec2 slope=ray.xy/max(ray.z,.001);
-    float pick=hash(cell+seed*5.3);
-    float styleId=floor(4.*hash(cell+seed*2.3));
-    float lod=clamp(log2(max(dist*.074,.2)),0.,6.);
-    vec2 farPoint=start+slope*2.45;
-    vec2 uv=vec2(.5+(pick-.5)*.45+atan(farPoint.x*.22)*.37,.50+farPoint.y/4.);
-    uv.x=1.-abs(mod(uv.x,2.)-1.);
-    uv.y=clamp(uv.y,.005,.995);
-    vec3 room=styleId<1.?textureLod(p0,uv,lod).rgb:styleId<2.?textureLod(p1,uv,lod).rgb:styleId<3.?textureLod(p2,uv,lod).rgb:textureLod(p3,uv,lod).rgb;
-    room*=.72;
-    if(farPoint.y< -1.7||farPoint.y>2.){
-      float at=((slope.y>0.?2.:-1.7)-start.y)/slope.y;
-      room=textureLod(boards,vec2(start.x+slope.x*at,at)*.31,lod).rgb*(slope.y>0.?.26:.74);
-    }
-    float state=hash(cell+seed*8.7);
-    bool home=pick>=.2&&pick<.8;
-    bool watch=pick>=.2&&pick<.4&&state>.42;
-    vec2 q1=start+slope*1.79;
-    vec2 b=(q1-vec2((pick-.5)*2.18,-1.7))/2.55+vec2(.5,0.);
-    if(all(lessThan(abs(b-.5),vec2(.5)))){
-      vec4 s=pick<.2?textureLod(library,b,lod):pick<.4?textureLod(media,b,lod):pick<.6?textureLod(kitchen,b,lod):pick<.8?cutout(8.,b,lod):textureLod(office,b,lod);
-      if(watch&&abs(b.x-.5)<.327&&abs(b.y-.76)<.174)
-        s.rgb=vec3(.08,.32,.71)*(.65+.29*sin(cityTime*2.4+b.x*7.+state*19.+b.y*5.));
-      room=mix(room,s.rgb,s.a);
-    }
-    float hand=fract(pick*37.)<.5?-1.:1.;
-    if(cityPeople>.5&&state>.57){
-      vec2 a=(start+slope*1.24-vec2(-hand*.36,-1.69))/1.83+vec2(.5,0.);
-      if(all(lessThan(abs(a-.5),vec2(.5)))){
-       float view=atan(-ray.x,ray.z)+hand*.82;
-       float index=mod(floor(view*2.54648+.5),16.)+16.*step(.5,fract(pick*19.));
-       vec2 tile=vec2(mod(index,8.),floor(index/8.));
-       vec4 guest=textureLod(upperActors,(tile+clamp(a,.01,.99))/vec2(8.,4.),0.);
-       guest.rgb*=mix(vec3(.68,.76,1.),vec3(1.,.73,.54),fract(pick*73.));
-       room=mix(room,guest.rgb,guest.a);
-      }
-    }
-    vec2 c1=(start+slope*.94-vec2(hand*.83,-1.68))/1.91+vec2(.5,0.);
-    if(all(lessThan(abs(c1-.5),vec2(.5)))){
-      vec4 s=v<.59?textureLod(lamp,c1,lod):textureLod(tree,c1,lod);
-      room=mix(room,s.rgb,s.a);
-    }
-    vec2 c2=(start+slope*.47-vec2(-hand*.74,-1.61))/1.33+vec2(.5,0.);
-    if(all(lessThan(abs(c2-.5),vec2(.5)))){
-      vec4 s=state<.28?cutout(pick<.67?9.:8.,c2,lod):textureLod(chair,c2,lod);room=mix(room,s.rgb,s.a);
-    }
-    vec2 c3=(start+slope*.66-vec2(.14,1.02))/.97+vec2(.5,0.);
-    if(v>.56&&all(lessThan(abs(c3-.5),vec2(.5)))){
-      vec4 s=textureLod(pendant,c3,lod);room=mix(room,s.rgb,s.a);
-    }
-    if(home&&state<.55){
-      vec2 fabric=(start+slope*.065)/(metres*size);
-      if(abs(fabric.x)>(state<.1?0.:.42+state*.7)){
-        vec2 st=vec2(.28+.44*fract(abs(fabric.x)*2.1),.5+.43*fabric.y);
-        room=cutout(pick<.45?13.:12.,st,lod).rgb*.52;
-      }
+    // Offset both rows and columns by coprime strides. Consecutive
+    // openings, including diagonals, never select the same stack.
+    float slot=mod(floor(hash(vec2(seed,3.))*50.)+cell.x*13.+cell.y*21.,50.);
+    vec2 tile=vec2(mod(slot,10.),4.-floor(slot/10.));
+    vec2 halfWindow=size*metres;
+    vec2 frame=vec2(1.51515,1.);
+    frame*=max(halfWindow.x/frame.x,halfWindow.y)*2.24;
+    vec2 base=f*metres/frame+.5;
+    vec2 delta=ray.xy/dist*vec2(.048,.037);
+    vec3 room=vec3(0.);
+    for(int j=5;j>=0;j--){
+      float k=float(j);
+      vec2 uv=base+delta*(1.-k*.19);
+      vec2 slotUV=(vec2(mod(k,3.),1.-floor(k/3.))+uv)/vec2(3.,2.);
+      vec4 layer=textureLod(districtMap,(tile+slotUV)/vec2(10.,5.),clamp(log2(max(dist*.045,.1)),0.,1.));
+      if(layer.a>.48||j==0){room=layer.rgb;break;}
     }
     room=pow(max(room,vec3(0.)),vec3(.4545));
     room*=.78+.22*smoothstep(0.,.15,1.-edge);
-    if(v<.27&&v>.12&&q.y>1.-4.*v)room=vec3(.59,.49,.4)*(.82+.12*sin(f.y*138.));
     float bright=cityLights*step(.403,v);
-    if(watch)room+=vec3(.06,.12,.16)*(.67+.33*sin(cityTime*3.+seed));
     vec3 refl=mix(vec3(.085,.103,.165),vec3(.49,.41,.49),smoothstep(-.2,.7,ray.y/dist));
     c=mix(refl*.69,room*vec3(1.32,1.18,1.02),bright*.79+.15);
     c+=.28*refl*(1.-ray.z/dist);

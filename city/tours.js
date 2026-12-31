@@ -28,7 +28,8 @@ const Tours=(()=>{
    const curve=new T.CatmullRomCurve3(points.map(v=>new V3(...v)),true,'centripetal');
    curve.arcLengthDivisions=2500;
    const length=curve.getLength(),sample=s=>curve.getPointAt(frac(s/length));
-   const stops=ids.map(id=>{
+   const stops=ids.map(slot=>{
+     const id=storefrontOrder[slot];
      const p=places[id],target=new V3(p.x,1.86,p.z);
      let best=Infinity,at=0;
      for(let s=0;s<length;s+=.2){
