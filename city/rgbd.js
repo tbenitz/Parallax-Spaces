@@ -152,9 +152,10 @@ void main(){
  }
  if(!found){
    // The final opaque exposure includes its own floor and ceiling.
-   // Mirror the bleed area only beyond the recorded photograph.
+   // Compress peripheral pixels at steep angles to avoid mirrored doors.
    vec2 q=projectSlice(rd,1.72)/(span*vec2(1.22,1.21))+.5;
-   vec2 uv=1.-abs(mod(q,2.)-1.);
+   vec2 delta=q-.5;
+   vec2 uv=.5+sign(delta)*(min(abs(delta),vec2(.35))+.149*tanh(max(abs(delta)-.35,vec2(0.))/.149));
    color=encode(textureLod(photo,crop.xy+uv*crop.zw,clamp(log2(max(1.,-vz*.085)),0.,2.)).rgb);
    if(fxAlpha>0.){
      vec4 effect=textureLod(effectMap,uv,0.);
@@ -206,7 +207,8 @@ function layoutPhotos(id,side,w){
  if(side){
    // A second stack for the adjoining opening, with a complementary composition.
    ids[0]=[16,17,2,3,18][id%5];ids[1]=[-1,19,20,21][id%4];
-   [ids[2],ids[3]]=[ids[3],ids[2]];ids[4]=-1;
+   // Side exposures end at the baseboard. Keep furniture on the sill.
+   ids[2]=ids[3];ids[3]=ids[4]=-1;
  }
  const sizes=[.89,.72,.5,.82,1.26,1.21,1.54,1.86,2.18,1.91,1.53,.83,2.31,1.27,2.62,2.15,1.21,.83,1.95,1.41,1.37,1.26];
  const hand=(side?-1:1)*(id%3===1?-1:1);
@@ -216,7 +218,7 @@ function layoutPhotos(id,side,w){
    return new THREE.Vector4(x*w*hand,y+size*(.5-anchor),size,k);
  }
  const lamp=card(ids[1],.17,0);lamp.y=2.1-lamp.z*.5;
- return [card(ids[0],-.33,-1.75),lamp,card(ids[2],.31,-1.57),new THREE.Vector4(0,-.17,4,-1),
+ return [card(ids[0],-.29,-1.79),lamp,card(ids[2],.27,side?-1.89:-1.57),new THREE.Vector4(0,side?-.53:-.17,4,-1),
    card(ids[3],-.21,-1.44),card(ids[4],.395,-1.34,.88)]
 }
 function windowPane(pane,room,photo,detailed){
