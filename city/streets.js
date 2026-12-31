@@ -78,7 +78,6 @@ const architecture=(()=>{
     vec2 slope=ray.xy/max(ray.z,.001);
     float k=floor(50.*hash(cell+seed*3.76));
     // Favor homes, studios and offices above the shopping district.
-    float k=floor(50.*hash(cell+seed*3.76));
     if(cell.y>0.&&v<.89){
       float pick=hash(cell+seed*5.3);
       k=pick<.76?12.+floor(pick*14.):(pick<.86?46.:(pick<.94?43.:41.));
