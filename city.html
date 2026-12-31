@@ -37,6 +37,14 @@
  <label>Rendering<select id="quality"><option value="quad">Photo stack</option><option value="auto">Adaptive 3D</option><option value="field">Baked views</option><option value="mesh">Close-up models</option><option value="depth">Show depth</option></select></label>
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
  <label id="peel">Photo layers <input type="range" id="layers" min="0" max="6" value="6"><span id="layerCount">6 / 6</span></label>
+ <div id="roomState">
+ <label id="powerLine">Room lights<select id="statepower"><option value="on">On</option><option value="off">Off</option></select></label>
+ <label id="fanLine">Ceiling fan<select id="statefan"><option value="none">None</option><option value="on">On</option><option value="off">Off</option></select></label>
+ <label id="tvLine">Television<select id="statetv"><option value="none">None</option><option value="on">On</option><option value="off">Off</option></select></label>
+ <label id="laptopLine">Laptop<select id="statelaptop"><option value="none">None</option><option value="desk">Desk</option><option value="table">Table</option></select></label>
+ <label id="guestsLine">Occupants<select id="stateguests"><option value="empty">Empty</option><option value="photo">Photo layer</option><option value="moving">Moving</option></select></label>
+ <label id="curtainsLine">Curtains<select id="statecurtains"><option value="none">None</option><option value="open">Open</option><option value="partial">Partial</option><option value="closed">Closed</option></select></label>
+</div>
  <div id="concertSettings" hidden>
  <label>Spectators<select id="guests"><option>100</option><option>200</option><option selected>400</option></select></label>
  <label>Crowd detail<select id="bodyDetail"><option value="slices">Depth slices</option><option value="lite">Economy 3D</option><option value="full">Full 3D</option></select></label>
@@ -54,6 +62,6 @@
 <output id="perf" hidden></output>
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
 <script src="vendor/three.min.js"></script><script src="catalog.js"></script><script src="cast.js?v=5"></script><script src="scene.js?v=5"></script>
-<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=9"></script><script src="city/rgbd.js?v=14"></script>
-<script src="city/streets.js?v=14"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=14"></script><script src="city/life.js?v=14"></script><script src="city/motion.js?v=5"></script><script src="city/explore.js?v=14"></script>
+<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=9"></script><script src="city/rgbd.js?v=17"></script>
+<script src="city/streets.js?v=17"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=17"></script><script src="city/life.js?v=17"></script><script src="city/motion.js?v=5"></script><script src="city/explore.js?v=17"></script>
 </body></html>

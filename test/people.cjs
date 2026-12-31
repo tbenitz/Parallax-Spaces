@@ -4,11 +4,36 @@ global.window=global.self=global;
 global.THREE=require('../vendor/three.min.js');require('../vendor/GLTFLoader.js');
 global.createImageBitmap=async()=>({width:1,height:1});
 THREE.ImageBitmapLoader.prototype.load=function(url,ready){ready({width:1,height:1})};
-const header='const settings={},T=THREE,V3=T.Vector3,sheet=new T.PlaneGeometry(),shade=new T.MeshBasicMaterial();function group(p){const g=new T.Group();p.add(g);return g}function redraw(){}';
+const header='const settings={},T=THREE,V3=T.Vector3,sheet=new T.PlaneGeometry(),shade=new T.MeshBasicMaterial();function group(p,x=0,y=0,z=0){const g=new T.Group();g.position.set(x,y,z);p.add(g);return g}function redraw(){}';
 const run=f=>vm.runInThisContext(fs.readFileSync(f,'utf8'));
 vm.runInThisContext(header);run('cast.js');run('city/crowd.js');run('city/performers.js');
 (async()=>{
  await Promise.all(['gray','lilac'].map(k=>run('room/'+k+'.js')));
+ vm.runInThisContext(`
+ const disc=new T.CylinderGeometry(.5,.5),cube=new T.BoxGeometry();
+ function mesh(g,geo,color,x,y,z,w,h,d){const m=new T.Mesh(geo,new T.MeshBasicMaterial({color}));g.add(m);m.position.set(x,y,z);m.scale.set(w,h,d);return m}
+ const cuboid=(g,c,...args)=>mesh(g,cube,c,...args);
+ function shadow(){}
+ `);
+ for(const id of [50,51]){
+   const place={id,g:new THREE.Group()};
+   for(const action of ['cycle','run','market','photo','drink','skate','dog','hoop','guitar','hike']){
+     const f={action,n:{visible:true,material:{opacity:1},position:new THREE.Vector3(1,0,2)},yaw:1.4,stride:1,distance:0};
+     for(let j=0;j<20;j++){
+       f.n.visible=true;f.distance=j*.11;
+       Performers.outdoor(place,f,j*.074);
+       assert(!f.n.visible&&place.lead.root.visible&&place.lead.body.rotation.y===place.lead.body.rotation.y);
+       place.g.updateMatrixWorld(true);
+       place.g.traverseVisible(n=>assert(n.matrixWorld.elements.every(Number.isFinite)));
+       if(action==='cycle')for(const [i,k] of ['D','E'].entries()){
+          const l=place.lead,foot=l.bike.frame.worldToLocal(l.model.getObjectByName('Pe_'+k).getWorldPosition(new THREE.Vector3()));
+          const error=foot.distanceTo(l.bike.pedals[i].position);
+          assert(error<.19,'pedal distance '+error)
+       }
+     }
+   }
+ }
+ console.log('Both outdoor rigs passed motion, hand props and pedal checks');
  const p={g:new THREE.Group()};
  global.fetch=async path=>new Response(fs.readFileSync(path));
  await Crowd.build(p);

@@ -10,16 +10,17 @@ const Performers=(()=>{
   stage.add(new T.HemisphereLight(0xffebdd,0xedcbb4,1.84));
   const lamp=new T.DirectionalLight(0xffebd4,1.83);lamp.position.set(4,6,2);stage.add(lamp);
   let body;actor.traverse(n=>{if(n.isSkinnedMesh){body=n;n.frustumCulled=false}});
-  function pose(name,time){
+  function pose(name,time,walk=0,distance=0){
     for(const [k,a] of Object.entries(clips)){
-      a.setEffectiveWeight(+(k===name));a.time=time%a.getClip().duration
+      a.setEffectiveWeight((k===name?1-walk:0)+(k==='andar'?walk:0));
+      a.time=k==='andar'&&walk>0?(distance/1.38%1)*a.getClip().duration:time%a.getClip().duration
     }
     mixer.update(0);stage.updateMatrixWorld(true);body.skeleton.update()
   }
   pose('parado',0);
   const b=new T.Box3().setFromObject(actor,true),scale=1.76/(b.max.y-b.min.y);
   root.scale.setScalar(scale);root.position.y=-b.min.y*scale;
-  return {stage,root,pose,body}
+  return {stage,root,pose,body,source:gltf}
  }
  window.ParallaxRoom={async decode(name,base64){
    const data=Uint8Array.from(atob(base64),s=>s.charCodeAt(0));
@@ -44,9 +45,8 @@ const Performers=(()=>{
    if(!f?.n.visible)return;
    if(!rig){needActors();return}
    const {stage,pose,root}=rig,x=f.n.position.x;
-   root.position.x=x;root.rotation.y=f.dir*Math.PI*.5;
-   if(f.stride<.2)root.rotation.y+=f.dir*(f.action==='browse'?1.48:-.84);
-   pose(f.stride>.2?'andar':f.action==='browse'?'apontar':'parado',clock2*(.62+.1*(p.id%3))+p.id*.7);
+   root.position.x=x;root.rotation.y=f.yaw;
+   pose(f.action==='browse'?'apontar':'parado',clock2+p.id*.7,f.stride,f.distance);
    if(!rig.bag){
      const bag=rig.bag=group(stage);
      cuboid(bag,0xbc8047,0,-.28,0,.19,.31,.27);
@@ -124,5 +124,115 @@ const Performers=(()=>{
      pos.needsUpdate=true;n.geometry.computeVertexNormals()
    }
  }
- return {audience,expose,rigs}
+ function bicycle(body){
+   const frame=group(body,0,-.42,0),wheels=[],pedals=[];
+   function tube(a,b,width=.035,color=0x9c4226){
+     const d=b.clone().sub(a),n=mesh(frame,disc,color,...a.clone().lerp(b,.5).toArray(),width,d.length(),width);
+     n.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize())
+   }
+   const rear=new V3(0,.33,-.34),front=new V3(0,.33,.73),seat=new V3(0,.85,0),head=new V3(0,.87,.59),hub=new V3(0,.32,.16);
+   for(const centre of [rear,front]){
+     const wheel=group(frame,...centre.toArray());wheels.push(wheel);
+     mesh(wheel,new T.TorusGeometry(.307,.023,7,32),0x171513,0,0,0,1,1,1,Math.PI/2);
+     const v=[];
+     for(let i=0;i<18;i++)v.push(0,0,0,0,.303*Math.sin(i*Math.PI/9),.303*Math.cos(i*Math.PI/9));
+     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
+     wheel.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x77747a})))
+   }
+   for(const [a,b] of [[rear,seat],[rear,hub],[seat,hub],[seat,head],[hub,head],[head,front]])tube(a,b);
+   tube(head,new V3(0,1.14,.37),.029,0x25252a);
+   tube(new V3(-.29,1.14,.37),new V3(.29,1.14,.37),.03,0x231d18);
+   cuboid(frame,0x241c1a,0,.85,0,.16,.05,.25);
+   for(let i=0;i<2;i++)pedals.push(cuboid(frame,0x282523,0,0,0,.105,.034,.098));
+   return {frame,wheels,pedals}
+ }
+ function pedal(lead,t){
+   const {model,bike,body}=lead;
+   // Two-link leg solve in the bicycle's sagittal plane.
+   for(const wheel of bike.wheels)wheel.rotation.x=t*10.4;
+   for(const [i,s] of ['D','E'].entries()){
+     const point=k=>body.worldToLocal(model.getObjectByName(k+'_'+s).getWorldPosition(new V3()));
+     const hip=point('Coxa'),knee=point('Canela'),ankle=point('Pe'),sign=i?1:-1;
+     const z=.16+sign*.135*Math.sin(t*6.1),y=.32+sign*.135*Math.cos(t*6.1);
+     bike.pedals[i].position.set(sign*.11,y,z);
+     const foot=new V3(hip.x,y-.42+.1,z-.058),d=foot.clone().sub(hip);
+     const a=hip.distanceTo(knee),b=knee.distanceTo(ankle),l=Math.min(a+b-.001,d.length());
+     const along=(a*a+l*l-b*b)/(2*l);
+     const mid=hip.clone().addScaledVector(d.normalize(),along).addScaledVector(new V3(0,d.z,-d.y),Math.sqrt(Math.max(0,a*a-along*along)));
+     function aim(name,child,target){
+       const bone=model.getObjectByName(name+'_'+s),base=point(name);
+       const q=new T.Quaternion().setFromUnitVectors(point(child).sub(base).normalize(),target.clone().sub(base).normalize());
+       const parent=body.getWorldQuaternion(new T.Quaternion()).invert().multiply(bone.parent.getWorldQuaternion(new T.Quaternion()));
+       bone.quaternion.premultiply(parent.clone().invert().multiply(q).multiply(parent))
+     }
+     aim('Coxa','Canela',mid);aim('Canela','Pe',foot)
+   }
+ }
+ // Nearby outdoor leads have independent skeletons. Geometry, albedo and
+ // clips are shared. Bind bones by identity so one pose never affects another.
+ function outdoor(p,f,t){
+   if(p.lead)p.lead.root.visible=false;
+   if(!f?.n.visible||['cab','drive','crowd'].includes(f.action))return;
+   const rig=rigs[p.id%2];
+   if(!rig){needActors();f.n.visible=false;return}
+   if(!p.lead){
+     const {scene,animations}=rig.source,model=scene.clone(),map=new Map();
+     function pair(a,b){map.set(a,b);a.children.forEach((c,i)=>pair(c,b.children[i]))}
+     pair(scene,model);
+     for(const [src,dst] of map)if(src.isSkinnedMesh){
+       const skel=src.skeleton.clone();skel.bones=src.skeleton.bones.map(b=>map.get(b));
+       dst.bind(skel,src.bindMatrix);dst.frustumCulled=false;
+       dst.material=src.material.clone();dst.material.transparent=true;
+       dst.material.color.setHSL(rand(p.id+92),.27,.83)
+     }
+     const root=group(p.g),body=group(root),mix=new T.AnimationMixer(model);
+     model.scale.multiplyScalar(rig.root.scale.x);model.position.y+=rig.root.position.y;body.add(model);
+     shadow(root,0,0,1.03,.7,.022);
+     const bag=group(body),phone=group(body),cup=group(body),board=group(body),ball=group(body),guitar=group(body);
+     cuboid(bag,0xb27b49,0,-.24,0,.25,.32,.17);
+     for(const x of [-.08,.08])cuboid(bag,0x81532a,x,-.05,0,.014,.14,.012);
+     cuboid(phone,0x161c23,0,.047,0,.084,.155,.023);
+     mesh(cup,disc,0xecdcc9,0,.026,0,.084,.138,.084);
+     mesh(cup,disc,0x332421,0,.099,0,.092,.013,.092);
+     cuboid(board,0x9c5b38,0,-.026,0,.23,.046,.79);
+     for(const x of [-.09,.09])for(const z of [-.28,.28]){
+       const wheel=mesh(board,disc,0x443d31,x,-.074,z,.081,.051,.081);wheel.rotation.z=1.57
+     }
+     const sphere=new T.SphereGeometry(1,16,10);
+     mesh(ball,sphere,0xcc5925,0,0,0,.12,.12,.12);
+     guitar.position.set(0,.93,.26);guitar.rotation.z=.36;
+     mesh(guitar,sphere,0xb95d21,-.15,0,0,.218,.208,.081);
+     mesh(guitar,sphere,0x984215,.046,0,0,.155,.149,.077);
+     cuboid(guitar,0x432618,.42,0,0,.77,.066,.069);
+     mesh(guitar,sphere,0x321d19,-.065,0,.074,.062,.062,.012);
+     p.lead={root,body,mix,model,bag,phone,cup,ball,board,guitar,hand:model.getObjectByName('Mao_D'),
+       actions:Object.fromEntries(animations.map(clip=>[clip.name,mix.clipAction(clip)]))}
+   }
+   const {root,body,model,mix,actions,hand,bag,phone,cup,ball,board,guitar}=p.lead;
+   const a=f.action,skate=a==='skate',cycle=a==='cycle',stage=a==='guitar',shoot=a==='hoop';
+   root.visible=true;f.n.visible=false;
+   root.position.set(f.n.position.x,stage?.52:0,f.n.position.z);
+   body.position.y=cycle?.42:skate?.115:0;
+   body.rotation.y=stage?0:shoot?Math.PI:f.yaw-(skate?1.23:0);
+   const idle=actions[cycle?'sentar':shoot?'pular':a==='photo'?'apontar':'parado'];
+   const move=actions[a==='run'?'correr':'andar'],weight=cycle||stage||shoot||skate?0:f.stride;
+   for(const clip of Object.values(actions)){
+     const w=clip===idle?1-weight:clip===move?weight:0;
+     if(w&&!clip.isRunning())clip.play();
+     clip.setEffectiveWeight(w);
+     clip.time=clip===move?(f.distance/(a==='run'?2.35:1.38)%1)*clip.getClip().duration:t%clip.getClip().duration
+   }
+   mix.update(0);
+   if(cycle){p.lead.bike??=bicycle(body);pedal(p.lead,f.distance/3.38)}
+   if(p.lead.bike)p.lead.bike.frame.visible=cycle;
+   model.traverse(n=>{if(n.isSkinnedMesh)n.material.opacity=f.n.material.opacity});
+   for(const [item,type] of [[bag,'market'],[phone,'photo'],[cup,'drink']]){
+     item.visible=a===type;
+     if(item.visible)body.worldToLocal(hand.getWorldPosition(item.position))
+   }
+   board.visible=skate;board.rotation.y=1.23;
+   guitar.visible=stage;ball.visible=shoot;
+   if(shoot)ball.position.set(.39,.14+.91*Math.abs(Math.sin(t*4)),.27)
+ }
+ return {audience,expose,rigs,outdoor}
 })();

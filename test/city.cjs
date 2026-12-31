@@ -20,7 +20,16 @@ for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/c
 }
 const {places,go,settings,cam,blocked,selectMode,updateCamera}=runTest;
 (async()=>{
-console.log('places',places.length,places.filter(Boolean).length);
+for(const action of ['browse','cycle','run','photo','market','walk']){
+ let prev;
+ for(let i=0;i<6000;i++){
+   const q=Life.route(i*.01,10.5,action,false,['cycle','run'].includes(action),false);
+   if(prev&&(Math.hypot(q.x-prev.x,q.z-prev.z)>.04||Math.cos(q.yaw-prev.yaw)<.997||q.distance<prev.distance-.00001))throw Error('Jump '+action+' '+i);
+   prev=q
+ }
+}
+console.log('36000 continuous route samples');
+console.log('places' ,places.length,places.filter(Boolean).length);
 let count=0;let time=0;let faults=[];
 // Visit every storefront before allowing any indoor mesh requests.
 settings.detail='quad';
@@ -34,13 +43,24 @@ for(const p of places.filter(p=>!p.out)){
  if(p.rear||p.side||p.shadows||p.fig.n.isMesh||p.fx.n.isMesh)throw Error('Room fixtures in stack');
  for(const [i,n] of draws.entries()){
    const m=n.material,u=m.uniforms;
-   if(u.cards.value.length!==6||u.hero.value.name!=='art/photos/'+p.id+'.webp'||u.farPhoto.value!==draws[0].material.uniforms.farPhoto.value||u.hero.value!==draws[0].material.uniforms.hero.value)throw Error('Missing stack layer '+p.id);
+   if(u.cards.value.length!==6||u.hero.value.name!=='art/world-building/'+(p.id===12?19:p.id)+'.webp'||u.farPhoto.value!==draws[0].material.uniforms.farPhoto.value||u.hero.value!==draws[0].material.uniforms.hero.value)throw Error('Missing stack layer '+p.id);
    if(/resolveView|returnPhoto|sideCrop|groundMap|backMap|sideMap|edge-ro/.test(m.fragmentShader))throw Error('Box or capture code in stack');
  }
+ const [a,b]=draws.map(n=>n.material.uniforms);
+ for(const k of ['lum','fanMode','tvSlot','person','curtain','lifeMap','seat'])if(a[k].value!==b[k].value)throw Error('Mismatched '+k);
+ if(![12,13,14,15,17,42,43,46].includes(p.id)&&a.curtain.value)throw Error('Business curtain');
  windows+=draws.length
 }
 if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');
 console.log(windows,'windows, 2 triangles each. No indoor furniture requested.');
+go(12);els.activity.onchange({target:{value:'read'}});go(3);go(12);
+if(settings.act!=='read')throw Error('Activity changed');
+els.statecurtains.onchange({target:{value:'closed'}});els.statetv.onchange({target:{value:'on'}});
+els.statepower.onchange({target:{value:'off'}});cb(time+=100);
+for(const pane of places[12].panes){
+ const u=pane.material.uniforms;
+ if(u.curtain.value<4||u.tvSlot.value!==0||u.lum.value>.3)throw Error('Independent settings')
+}
 checkedStack=false;settings.detail='auto';
 cb(time+=90);
 for(let p of places){
