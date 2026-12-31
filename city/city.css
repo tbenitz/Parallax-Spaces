@@ -47,3 +47,6 @@ dl{display:grid;grid-template-columns:1fr auto}dd{margin:0;text-align:right;colo
 #actions button{min-width:28px}#actions svg{width:16px}
 #where button:not(#browse){min-width:28px}#results img{width:68px;height:45px}}
 @media(max-height:500px){#mapBox{height:59px;width:81px}#hint{display:none}#results{max-height:calc(87dvh - 195px)}}
+#compare{font-size:14px;letter-spacing:0;font-weight:600}
+@media(max-width:960px){#identity strong{display:none}}
+@media(max-width:660px){#identity{display:flex;position:fixed;right:14px;top:77px}#identity img{display:none}}

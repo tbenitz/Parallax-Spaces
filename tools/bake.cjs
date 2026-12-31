@@ -45,6 +45,6 @@ async function scene(id){
 }
 (async()=>{fs.mkdirSync('tmp',{recursive:true});
  for(let id=+(process.argv[2]||0);id<+(process.argv[3]||70);id++){
-   await scene(id);cp.execFileSync('tmp/bake',[String(id)]);fs.unlinkSync('tmp/'+id);console.log(id,fs.statSync('city/views/'+id+'.webp').size)
+   await scene(id);if(process.env.STACK){cp.execFileSync('tmp/slices',[String(id)]);const f='tmp/'+id+'.stack';const data=z.gzipSync(fs.readFileSync(f),{level:7});fs.writeFileSync('city/stacks/'+id+'.bin',data);console.log(id,fs.statSync(f).size,data.length);fs.unlinkSync(f);fs.unlinkSync('tmp/'+id);continue}cp.execFileSync('tmp/bake',[String(id)]);fs.unlinkSync('tmp/'+id);console.log(id,fs.statSync('city/views/'+id+'.webp').size)
  }
 })()

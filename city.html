@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#16181e"><title>Parallax City</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="city/city.css?v=3">
+<meta name="theme-color" content="#16181e"><title>Parallax City</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="city/city.css?v=12">
 </head><body>
 <canvas id="city" aria-label="Interactive city, drag to look around" tabindex="0"></canvas>
 <div id="shade"></div>
 <div id="loading">Opening the city…</div>
 <div id="hud">
 <header>
- <div id="identity"><img src="mark.svg" width="34" height="34" alt=""><strong>Parallax City</strong></div>
+ <div id="identity"><img src="mark.svg" width="34" height="34" alt=""><strong>Parallax City</strong><a id="compare" class="dock" style="padding:10px 12px;text-decoration:none" href="compare.html">Compare</a></div>
  <div class="dock" id="where"><button id="prevPlace" title="Previous location" aria-label="Previous location" data-i="left"></button>
  <button id="browse" title="Browse all 70 locations"><span id="pin" data-i="pin"></span><span id="placeName">Night Owl Café</span><span data-i="down"></span></button>
  <button id="nextPlace" title="Next location" aria-label="Next location" data-i="right"></button></div>
@@ -35,7 +35,6 @@
 <dialog id="toolsDialog"><div class="head"><h2>Scene controls</h2><button data-i="close" aria-label="Close"></button></div>
  <label>Activity<select id="activity"></select></label>
  <label>Rendering<select id="quality"><option value="quad">Photo stack</option><option value="auto">Adaptive 3D</option><option value="field">Baked views</option><option value="mesh">Close-up models</option><option value="depth">Show depth</option></select></label>
- <label id="depthControl">Photo depth<input id="photoDepth" aria-label="Photo depth" type="range" min="0" max="1.4" step=".05" value="1"></label>
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
  <label>Resolution<select id="resolution"><option value="0">Automatic</option><option value=".55">Economy</option><option value="1">High</option></select></label>
  <label><span>Performance display</span><input type="checkbox" id="stats"></label>
@@ -50,6 +49,6 @@
 <output id="perf" hidden></output>
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
 <script src="vendor/three.min.js"></script><script src="catalog.js"></script><script src="cast.js?v=5"></script><script src="scene.js?v=5"></script>
-<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=9"></script><script src="city/rgbd.js?v=11"></script>
-<script src="city/streets.js?v=10"></script><script src="city/life.js?v=9"></script><script src="city/motion.js?v=5"></script><script src="city/explore.js?v=9"></script>
+<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=9"></script><script src="city/rgbd.js?v=12"></script>
+<script src="city/streets.js?v=10"></script><script src="vendor/GLTFLoader.js"></script><script src="city/performers.js"></script><script src="room/gray.js"></script><script src="room/lilac.js"></script><script src="city/life.js?v=12"></script><script src="city/motion.js?v=5"></script><script src="city/explore.js?v=12"></script>
 </body></html>
