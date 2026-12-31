@@ -32,10 +32,10 @@ const Crowd=(()=>{
  let pending;
  function load(){
   return pending??=(async()=>{
-   const r=await fetch('city/audience.bin');if(!r.ok)throw Error('Audience data unavailable');
+   const r=await fetch('city/spectators.bin');if(!r.ok)throw Error('Audience data unavailable');
    const bytes=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-   const data=new Uint8Array(Math.ceil(bytes.length/2048)*2048);data.set(bytes);
-   const tex=new T.DataTexture(data,1024,data.length/2048,T.RGFormat);
+   const data=new Uint8Array(Math.ceil(bytes.length/1024)*1024);data.set(bytes);
+   const tex=new T.DataTexture(data,1024,data.length/1024,T.RedFormat);
    tex.needsUpdate=true;return tex
   })()
  }
@@ -72,7 +72,8 @@ const Crowd=(()=>{
  varying vec3 eye,plane,tint;
  varying float vz;
  flat in int frame;
- int word(int i){return int(dot(floor(texelFetch(pool,ivec2(i&1023,i>>10),0).rg*255.+.5),vec2(1.,256.)));}
+ int codeAt(int i){return int(texelFetch(pool,ivec2(i&1023,i>>10),0).r*255.+.5);}
+ int word(int i){return codeAt(i)+256*codeAt(i+1);}
  void main(){
   vec3 start=eye*30.+vec3(24.,1.,16.),d=(plane-eye)*30.;
   vec3 ray=normalize(d);ray=mix(ray,vec3(.000001),lessThan(abs(ray),vec3(.000001)));
@@ -85,12 +86,13 @@ const Crowd=(()=>{
     if(t>=limit)break;
     vec3 q=start+ray*t;
     ivec3 cell=ivec3(floor(q)),g=cell/4;
-    int brick=word(g.x+12*(g.y+20*(g.z+8*frame)));
+    int brick=codeAt(1024+g.x+12*(g.y+20*(g.z+8*frame)));
     float stride=4.;
     if(brick!=0){
       ivec3 v=cell&3;
-      int s=word(230400+brick*64+v.x+4*v.y+16*v.z);
-      if(s!=0){
+      int index8=codeAt(231424+(brick+word(frame*2))*64+v.x+4*v.y+16*v.z);
+      if(index8!=0){
+        int s=word(256+index8*2);
         vec3 rgb=vec3(s>>11,(s>>5)&63,s&31)/vec3(31.,63.,31.);
         float z=vz*t/length(d);
         gl_FragDepth=.5+.5*(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z);

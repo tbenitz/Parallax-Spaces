@@ -17,9 +17,9 @@ vm.runInThisContext(header);run('cast.js');run('city/crowd.js');run('city/perfor
  assert.equal(p.sliced.bodies.geometry.index.count,6);
  assert.equal(p.sliced.bodies.count,400);
  const tex=p.sliced.bodies.material.uniforms.pool.value.image.data;
- const dir=new Uint16Array(tex.buffer,0,230400);
+ const dir=tex.subarray(1024,231424);
  for(let i=0;i<120;i++)assert(dir.subarray(i*1920,(i+1)*1920).some(Boolean));
- for(const b of dir)assert(460800+128*(b+1)<=tex.length);
+ for(const [j,b] of dir.entries())if(b)assert(231424+64*(new DataView(tex.buffer).getUint16(2*Math.floor(j/1920),true)+b+1)<=tex.length);
  for(const [i,a] of Crowd.spots.entries())for(const b of Crowd.spots.slice(i+1))assert(Math.hypot(a.x-b.x,a.z-b.z)>=.4749);
  settings.crowdMode='mesh';
  Performers.audience(p,1,true);

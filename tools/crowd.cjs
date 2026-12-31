@@ -44,7 +44,30 @@ function bake(rig,frame){
    bake(rig,(h*5+i)*frames+f)
   }
  }
- const a=Buffer.concat([Buffer.from(dir.buffer),Buffer.from(pool.buffer,0,(blocks+1)*128)]);
- const file=z.gzipSync(a,{level:9});fs.writeFileSync('city/audience.bin',file);
+ // Per-frame block numbers fit in one byte. Use a global palette, keeping
+ // the most common colors exact and mapping rare shades to their nearest.
+ const header=Buffer.alloc(1024),lookup=Buffer.alloc(dir.length);
+ for(let f=0;f<120;f++){
+   const part=dir.subarray(f*1920,(f+1)*1920),base=Math.min(...part.filter(Boolean))-1;
+   header.writeUInt16LE(base,f*2);
+   for(let j=0;j<part.length;j++)if(part[j]){
+     if(part[j]-base>255)throw Error('Too many local blocks');
+     lookup[f*1920+j]=part[j]-base
+   }
+ }
+ const values=pool.subarray(0,(blocks+1)*64),freq=new Map();
+ for(const v of values)freq.set(v,(freq.get(v)||0)+1);
+ const palette=[0,...[...freq.keys()].filter(Boolean).sort((a,b)=>freq.get(b)-freq.get(a)).slice(0,255)];
+ palette.forEach((v,i)=>header.writeUInt16LE(v,256+i*2));
+ const map=new Uint8Array(65536);
+ for(const v of freq.keys()){
+   let error=Infinity;
+   if(v)for(let i=1;i<palette.length;i++){
+     const p=palette[i],e=4*((v>>11)-(p>>11))**2+(((v>>5)&63)-((p>>5)&63))**2+4*((v&31)-(p&31))**2;
+     if(e<error){error=e;map[v]=i}
+   }
+ }
+ const a=Buffer.concat([header,lookup,Buffer.from(Uint8Array.from(values,v=>map[v]))]);
+ const file=z.gzipSync(a,{level:9});fs.writeFileSync('city/spectators.bin',file);
  console.log(blocks,a.length,file.length)
 })()
