@@ -39,4 +39,4 @@ The earlier gallery artwork is preserved for the original modes.
 
 The art/world-building collection contains 64 new transparent generated photographic-style assets, four interior-only panoramic exposures and an extra generated atlas of occupants, electronics and fabrics. The animated concert slices are baked from the two CC0 spectator rigs credited above.
 
-The default city uses 38 earlier generated room images and 12 new generated interiors in art/room-stacks/sources. The three depth masks per room are authored approximations. The separate object cutout collection is retained for reuse.
+The default city uses 38 earlier generated room images and 12 new generated interiors in art/room-stacks/sources. The multiview baker combines that artwork with the matching side materials, floor textures and credited furniture models. The separate object cutout collection is retained for reuse.

@@ -106,49 +106,91 @@ function make(kind){
  if(kind===1)pane.rotation.y=Math.PI/2;
  return pane
 }
-// Registered photographs. Window-local +Z points out of the glass.
-// Both the city facade and individual panes pass metres relative to the opening.
+// 25 registered RGB-D photographs. Axes and projection match tools/field.h.
+// All rays are relative to the centre of the SAME set, including the return pane.
 const stackGLSL=`
-vec3 traceStack(sampler2D photos, vec4 region, vec3 origin, vec3 rd, vec2 span, float reveal){
- const vec3 glass=vec3(.012,.017,.026);
- if(rd.z>=-.001)return glass;
- vec2 aspect=vec2(600./396.,1.);
- float unit=max(span.x/aspect.x,span.y);
- vec2 frame=aspect*unit*1.16;
- vec2 cell=region.zw/vec2(3.,1.);
- vec2 margin=.5/(vec2(textureSize(photos,0))*cell);
- for(int i=2;i>=0;--i){
-   if(float(i)>=reveal)continue;
-   float depth=unit*(i==2?.026:i==1?.086:.15);
-   float t=(-depth-origin.z)/rd.z;
-   if(t<0.)continue;
-   vec2 hit=origin.xy+rd.xy*t;
-   // Fixed reference lens (eye at 1.8 units). Project all cuts back into
-   // registration at that eye. Never fit the picture to a moving camera.
-   vec2 uv=hit/(frame*(1.+depth/(1.8*unit)))+vec2(.5,span.x/span.y>1.8?.43:.5);
-   if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
-   vec2 at=region.xy+cell*(vec2(float(i),0.)+clamp(uv,margin,1.-margin));
-   vec4 sampleRGBA=textureLod(photos,at,0.);
-   if(sampleRGBA.a>.5){
-     vec2 border=min(uv,1.-uv);
-     return mix(glass,sampleRGBA.rgb,smoothstep(0.,.035,min(border.x,border.y)));
+vec4 projectPhoto(sampler2D photos, vec4 region, vec3 ro, vec3 rd, vec2 tile, bool farView){
+ float yaw=radians(tile.x==0.?-55.:tile.x==4.?145.:(tile.x-1.)*45.);
+ float pitch=radians(tile.y==0.?-60.:tile.y==4.?60.:(tile.y-2.)*26.);
+ float sn=sin(yaw),cs=cos(yaw),s=sin(pitch),c=cos(pitch);
+ vec3 axis=vec3(sn*c,s,cs*c);
+ float rate=-dot(rd,axis);
+ if(rate<.12)return vec4(0.);
+ vec3 right=vec3(cs,0.,-sn)/(8.*abs(cs)+5.6*abs(sn));
+ vec3 up=vec3(-sn*s,c,-cs*s)/(4.*c+abs(s)*(8.*abs(sn)+5.6*abs(cs)));
+ vec2 uv=.5+vec2(dot(ro,right),dot(ro,up));
+ vec2 delta=vec2(dot(rd,right),dot(rd,up));
+ vec2 scale=region.zw*.2;
+ vec2 corner=region.xy+vec2(tile.x,4.-tile.y)*scale;
+ vec2 res=vec2(textureSize(photos,0));
+ vec2 pad=.5/(scale*res);
+ float base=5.5-dot(ro,axis);
+ float stride=farView?1.32:.32;
+ float t=0.,previous=0.,gap=0.;
+ // Trace along the epipolar line. Test recorded first-surface depth, then
+ // refine the crossing. A discontinuity can be an occluder in this photo.
+ for(int i=0;i<34;i++){
+   vec2 q=uv+t*delta;
+   if(any(greaterThan(abs(q-.5),vec2(.5001))))break;
+   vec2 at=corner+clamp(q,pad,1.-pad)*scale;
+   float depth=textureLod(photos,at,0.).a*11.045;
+   float diff=depth-(base+t*rate);
+   if(depth<11.04&&diff<.025&&gap>=-.025){
+     float hit=mix(previous,t,clamp(gap/max(.0001,gap-diff),0.,1.));
+     vec2 coord=corner+clamp(uv+hit*delta,pad,1.-pad)*scale;
+     float check=texelFetch(photos,ivec2(coord*res),0).a*11.045;
+     if(abs(check-base-hit*rate)<(farView?.72:.175)){
+       return vec4(textureLod(photos,coord,0.).rgb,hit+.001);
+     }
    }
+   gap=diff;previous=t;t+=stride;
+   if(t>10.65)break;
  }
- return glass;
+ return vec4(0.);
+}
+vec3 traceStack(sampler2D photos, vec4 region, vec3 ro, vec3 rd, float mode){
+ bool farView=region.z<.5;
+ float yaw=degrees(atan(-rd.x,-rd.z));
+ float pitch=degrees(asin(clamp(-rd.y,-1.,1.)));
+ float col=yaw< -27.5?0.:yaw<22.5?1.:yaw<67.5?2.:yaw<117.5?3.:4.;
+ float row=pitch< -43.?0.:pitch< -13.?1.:pitch<13.?2.:pitch<43.?3.:4.;
+ vec2 tile=vec2(col,row);
+ vec4 best=projectPhoto(photos,region,ro,rd,tile,farView);
+ // Axis-aligned captures cannot see a grazing floor or return. Consult a
+ // neighbouring oblique camera when the visible point is occluded there.
+ vec2 diagonal=vec2(yaw<0.?0.:yaw>90.?4.:2.,pitch<0.?1.:3.);
+ // Pick the other camera on the same side of the target ray, even
+ // when the primary already is the diagonal view.
+ float nextCol=col==0.?1.:col==4.?3.:col+(yaw<(col-1.)*45.?-1.:1.);
+ float nextRow=row==0.?1.:row==4.?3.:row+(pitch<(row-2.)*26.?-1.:1.);
+ if(best.a==0.){
+   vec2 second=farView?diagonal:vec2(nextCol,row);
+   if(second==tile)second=vec2(nextCol,nextRow);
+   best=projectPhoto(photos,region,ro,rd,second,farView);
+ }
+ if(best.a==0.&&!farView){
+   best=projectPhoto(photos,region,ro,rd,vec2(col,nextRow),false);
+   if(best.a==0.)best=projectPhoto(photos,region,ro,rd,vec2(nextCol,nextRow),false);
+   if(best.a==0.)best=projectPhoto(photos,region,ro,rd,vec2(col,clamp(2.*row-nextRow,0.,4.)),false);
+ }
+ if(mode==2.)return vec3(best.a>0.?clamp(1.-best.a/10.6,0.,1.):0.);
+ if(mode==1.)return vec3((tile+.5)*.2,.5);
+ return best.a>0.?best.rgb:vec3(.028,.018,.013);
 }`;
 const photoShader=`
 uniform sampler2D stack;
-uniform vec2 span;
-uniform float reveal,lum;
+uniform float side,reveal,lum;
 uniform vec4 region;
 varying vec3 p,eye;
 varying float vz;
 ${stackGLSL}
 void main(){
  vec3 ray=normalize(p-eye);
- vec3 color=traceStack(stack,region,p,ray,span,reveal);
+ vec3 origin=side>.5?vec3(4.,p.y,-p.x):vec3(p.xy,2.8);
+ vec3 dir=side>.5?vec3(ray.z,ray.y,-ray.x):ray;
+ vec3 color=traceStack(stack,region,origin,dir,reveal);
  color=max(1.055*pow(color,vec3(1./2.4))-.055,vec3(0.));
- float glare=.035+.24*pow(1.-abs(ray.z),3.);
+ float glare=.025+.16*pow(1.-abs(ray.z),3.);
  color=mix(color*lum,vec3(.26,.32,.4),glare);
  gl_FragColor=vec4(mix(color,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
 }`;
@@ -160,7 +202,7 @@ function compact(t){
  return t
 }
 function atlas(){
- if(!district)district=compact(loader2.load('art/room-stacks/district.webp?v=25',redraw));
+ if(!district)district=compact(loader2.load('art/fields/district.webp?v=26',redraw));
  return district
 }
 function release(id,e){
@@ -177,14 +219,14 @@ function reserve(id){
    release(...victim)
  }
  const t=compact(new T.Texture()),controller=new AbortController();
- t.name='art/room-stacks/'+id+'.webp?v=25';t.flipY=false;
+ t.name='art/fields/'+id+'.webp?v=26';t.flipY=false;
  const e={t,controller,bindings:new Set(),tick};detail.set(id,e);
  e.ready=fetch(t.name,{signal:controller.signal}).then(r=>{
    if(!r.ok)throw Error('Stack '+id+' HTTP '+r.status);
    return r.blob()
  }).then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
    if(detail.get(id)!==e){img.close();return}
-   if(img.width!==1800||img.height!==396){img.close();throw Error('Unexpected stack size '+id)}
+   if(img.width!==1280||img.height!==720){img.close();throw Error('Unexpected stack size '+id)}
    t.image=img;t.needsUpdate=true;redraw();return true
  }).catch(err=>{
    if(detail.get(id)!==e)return;
@@ -200,7 +242,7 @@ function stats(){
 function windowPane(pane,room,isolated=false){
  if(!pane.capture)pane.capture=pane.material;
  if(!pane.windowMat){
-   const uniforms={span:{value:pane.capture.uniforms.span.value},stack:{value:null},region:{value:new T.Vector4()},reveal:{value:3},lum:{value:1}};
+   const uniforms={span:{value:pane.capture.uniforms.span.value},stack:{value:null},region:{value:new T.Vector4()},side:{value:pane.capture.uniforms.kind.value},reveal:{value:0},lum:{value:1}};
    pane.windowMat=new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms})
  }
  pane.material=pane.windowMat;
@@ -216,7 +258,7 @@ function windowPane(pane,room,isolated=false){
    u.stack.value=atlas();u.region.value.set(id%10/10,(4-Math.floor(id/10))/5,.1,.2)
  }
  u.lum.value=settings.lights&&room.power!=='off'?1:.19;
- u.reveal.value=settings.layers??3;
+ u.reveal.value=settings.layers??0;
  return entry?.ready
 }
 const axis=new V(),v=new V(),qc=new THREE.Quaternion(),rot=new THREE.Matrix4(),up=new V(0,1,0),m=new THREE.Matrix4();

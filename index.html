@@ -58,7 +58,7 @@
  <label id="activityLine">Activity<select id="activity"></select></label>
  <label>Rendering<select id="quality"><option value="quad">Photo stack</option><option value="auto">Adaptive 3D</option><option value="field">Baked views</option><option value="mesh">Close-up models</option><option value="depth">Show depth</option></select></label>
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
- <label id="peel">Photo layers <input type="range" id="layers" min="1" max="3" value="3"><span id="layerCount">3 / 3</span></label>
+ <label id="peel">Window view <select id="layers"><option value="0">Reconstructed</option><option value="2">Depth</option><option value="1">Camera regions</option></select></label>
  <div id="roomState">
  <label id="powerLine">Room lights<select id="statepower"><option value="on">On</option><option value="off">Off</option></select></label>
 </div>
@@ -79,6 +79,6 @@
 <output id="perf" hidden></output>
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
 <script src="vendor/three.min.js"></script><script src="catalog.js"></script><script src="cast.js?v=5"></script><script src="scene.js?v=5"></script>
-<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=23"></script><script src="city/cost.js?v=25"></script><script src="city/rgbd.js?v=25"></script>
-<script src="city/streets.js?v=25"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=23"></script><script src="city/life.js?v=25"></script><script src="city/motion.js?v=5"></script><script src="city/tours.js?v=23"></script><script src="city/explore.js?v=25"></script>
+<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=23"></script><script src="city/cost.js?v=26"></script><script src="city/rgbd.js?v=26"></script>
+<script src="city/streets.js?v=26"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=23"></script><script src="city/life.js?v=26"></script><script src="city/motion.js?v=5"></script><script src="city/tours.js?v=23"></script><script src="city/explore.js?v=26"></script>
 </body></html>

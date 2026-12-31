@@ -20,6 +20,9 @@ int main(int argc,char**argv){
   file.read((char*)m.v.data(),m.v.size()*sizeof(V));file.read((char*)m.f.data(),m.f.size()*2);file.read((char*)m.tex.data(),m.tex.size());
   meshes.push_back(move(m));
  }
+ #ifdef FIELD
+ #include "field.h"
+ #else
  const int W=336,H=out?240:168,cols=out?8:10,rows=out?9:5;
  vector<uint8_t> sheet(cols*W*rows*H*4,255);
  #pragma omp parallel for schedule(dynamic)
@@ -30,11 +33,17 @@ int main(int argc,char**argv){
   float yaw=(k%24)*M_PI/12,el=.085f+(k/24)*.47f;
   float sn=sin(yaw),cs=cos(yaw),s=sin(el),c=cos(el);
   vector<uint8_t> pixels(W*H*4,255);vector<float> z(W*H,10000);
+ #endif
   vector<P> q;
   for(const Mesh&m:meshes){
    q.resize(m.v.size());
    for(int i=0;i<int(m.v.size());i++){
     const V&a=m.v[i];float x,y,d;
+    #ifdef FIELD
+    float f=sn*a.x+cs*a.z;
+    d=5.5f-f*c-(a.y-2)*s;
+    x=(cs*a.x-sn*a.z)/width;y=(c*(a.y-2)-s*f)/height;
+    #else
     if(!out){
      d=side?4-a.x:2.8f-a.z;
      float u=side?-a.z:a.x;
@@ -45,6 +54,7 @@ int main(int argc,char**argv){
      x=(cs*a.x-sn*a.z)*32/((20+d)*22.f);
      y=(c*(a.y-4)-s*f)*32/((20+d)*15.7142857f);
     }
+    #endif
     q[i]={(x+.5f)*W-.5f,(.5f-y)*H-.5f,d};
    }
    for(size_t j=0;j<m.f.size();j+=3){
@@ -59,10 +69,14 @@ int main(int argc,char**argv){
     for(int y=t;y<=bt;y++)for(int x=l;x<=r;x++){
      float v=((x-a.x)*y2-(y-a.y)*x2)/det,w=((y-a.y)*x1-(x-a.x)*y1)/det,u=1-v-w;
      if(min({u,v,w})<-.00001f)continue;
+     #ifdef FIELD
+     int pos=x+y*W;float d=u*a.d+v*b.d+w*e.d;if(d>z[pos])continue;
+     #else
      float near=out?20:11;
      u/=near+a.d;v/=near+b.d;w/=near+e.d;
      float inv=1/(u+v+w);u*=inv;v*=inv;w*=inv;
      int pos=x+y*W;float d=inv-near;if(d>z[pos])continue;
+     #endif
      auto A=m.v[ia],B=m.v[ib],C=m.v[ic];
      const uint8_t*texel=nullptr;
      if(m.w){
@@ -73,12 +87,19 @@ int main(int argc,char**argv){
      z[pos]=d;
      float colr[]={u*A.r+v*B.r+w*C.r,u*A.g+v*B.g+w*C.g,u*A.b+v*B.b+w*C.b};
      for(int i=0;i<3;i++)pixels[pos*4+i]=clamp(colr[i]*(texel?texel[i]/255.f:1.f),0.f,255.f);
+     #ifdef FIELD
+     pixels[pos*4+3]=encode(d);
+     #else
      pixels[pos*4+3]=clamp(36+int(207*d/(out?24:side?8.f:5.6f)+.5),1,248);
+     #endif
     }
    }
   }
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){
    int dst=((row*H+y)*cols*W+col*W+x)*4,src=(y*W+x)*4;
+   #ifdef FIELD
+   copy_n(&pixels[src],4,&sheet[dst]);
+   #else
    // Bleed edge color into the empty gutter before 4:2:0 compression.
    if(pixels[src+3]==255){
     sheet[dst]=74;sheet[dst+1]=60;sheet[dst+2]=52;
@@ -86,10 +107,15 @@ int main(int argc,char**argv){
       copy_n(&pixels[src+4*off],3,&sheet[dst]);break;
     }
    }else copy_n(&pixels[src],4,&sheet[dst]);
+   #endif
   }
  }
+ #ifdef FIELD
+ ofstream dest(string("tmp/")+argv[1]+".rgba",ios::binary);dest.write((char*)sheet.data(),sheet.size());
+ #else
  uint8_t* bytes=nullptr;
  auto n=WebPEncodeRGBA(sheet.data(),cols*W,rows*H,cols*W*4,85,&bytes);
  if(!n)return 1;
  ofstream dest(string("city/views/")+argv[1]+".webp",ios::binary);dest.write((char*)bytes,n);
+ #endif
 }

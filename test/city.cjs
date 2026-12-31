@@ -52,14 +52,14 @@ for(const p of places.filter(p=>!p.out)){
  for(let i=0;i<200&&Fields.stats().pending;i++)await new Promise(resolve=>setTimeout(resolve,5));
  cb(time+=90);
  const stats=Fields.stats();
- if(stats.ready>3||stats.bytes!==stats.ready*1800*396*4||stats.shared!==2400*265*4)throw Error('Window budget '+JSON.stringify(stats));
+ if(stats.ready>3||stats.bytes!==stats.ready*1280*720*4||stats.shared!==1600*450*4)throw Error('Window budget '+JSON.stringify(stats));
  const draws=[];
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
  if(p.rear||p.side||p.shadows||p.fig||p.fx||p.actorTarget||p.props||p.live.visible)throw Error('Indoor overlay '+p.id);
  const [a,b]=draws.map(n=>n.material.uniforms);
- if(a.stack.value!==b.stack.value||a.stack.value.name.split('?')[0]!=='art/room-stacks/'+p.id+'.webp')throw Error('Missing shared stack '+p.id);
- if(/resolveView|actorMap|farPhoto|atan\(|sideCrop|groundMap|backMap|sideMap|cards/.test(draws[0].material.fragmentShader))throw Error('Non-stack shader');
+ if(a.side.value!==0||b.side.value!==1||a.stack.value!==b.stack.value||a.stack.value.name.split('?')[0]!=='art/fields/'+p.id+'.webp')throw Error('Missing shared stack '+p.id);
+ if(/resolveView|actorMap|farPhoto|sideCrop|groundMap|backMap|sideMap|cards/.test(draws[0].material.fragmentShader))throw Error('Non-stack shader');
  windows+=draws.length
 }
 if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');

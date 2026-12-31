@@ -84,7 +84,9 @@ const architecture=(()=>{
     vec2 tile=vec2(mod(slot,10.),4.-floor(slot/10.));
     vec2 halfWindow=size*metres;
     vec4 region=vec4(tile/vec2(10.,5.),.1,.2);
-    vec3 room=traceStack(districtMap,region,vec3(f*metres,0.),normalize(vec3(ray.xy,-ray.z)),2.*halfWindow,3.);
+    vec2 conversion=vec2(4.,2.)/halfWindow;
+    vec3 room=traceStack(districtMap,region,vec3(q*vec2(4.,2.),2.8),
+      normalize(vec3(ray.xy*conversion,-ray.z*sqrt(conversion.x*conversion.y))),0.);
     room=pow(max(room,vec3(0.)),vec3(.4545));
     room*=.78+.22*smoothstep(0.,.15,1.-edge);
     float bright=cityLights*step(.403,v);

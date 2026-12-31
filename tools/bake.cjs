@@ -35,7 +35,7 @@ async function scene(id){
     data[u]=x+cs*w*p[v]+sn*d*p[v+2];data[u+1]=y+h*p[v+1];data[u+2]=z-sn*w*p[v]+cs*d*p[v+2];
     data[u+3]=uv[j*2];data[u+4]=uv[j*2+1];
     let dot=(.32*cs-.34*sn)*n[v]+.8*n[v+1]+(.34*cs+.32*sn)*n[v+2];
-    let light=(k==='print'?1:(.78+.34*dot))*(.73+.27*Math.min(1,data[u+1]*2));
+    let light=(process.env.FIELD&&k==='globe'?1.75:k==='print'?1:(.78+.34*dot))*(.73+.27*Math.min(1,data[u+1]*2));
     for(let b=0;b<3;b++)data[u+5+b]=rgb[b]/255*(c>>>(16-8*b)&255)*light*[1,.944,.858][b];
    }
    blocks.push(Buffer.from(new Int32Array([p.length/3,i.length,width,height]).buffer),Buffer.from(data.buffer),Buffer.from(i.buffer),tex?.data||Buffer.alloc(0))
@@ -43,7 +43,8 @@ async function scene(id){
  }
  fs.writeFileSync('tmp/'+id,Buffer.concat(blocks))
 }
-(async()=>{fs.mkdirSync('tmp',{recursive:true});
+module.exports={scene,layout:env.layout};
+if(require.main===module)(async()=>{fs.mkdirSync('tmp',{recursive:true});
  for(let id=+(process.argv[2]||0);id<+(process.argv[3]||70);id++){
    await scene(id);if(process.env.STACK){cp.execFileSync('tmp/slices',[String(id)]);const f='tmp/'+id+'.stack';const data=z.gzipSync(fs.readFileSync(f),{level:7});fs.writeFileSync('city/stacks/'+id+'.bin',data);console.log(id,fs.statSync(f).size,data.length);fs.unlinkSync(f);fs.unlinkSync('tmp/'+id);continue}cp.execFileSync('tmp/bake',[String(id)]);fs.unlinkSync('tmp/'+id);console.log(id,fs.statSync('city/views/'+id+'.webp').size)
  }

@@ -55,7 +55,7 @@ function panelInfo(){
  $('roomLink').href=$('solo').href;
  $('galleryLink').href='gallery.html?scene='+(id+1);
  $('compare').href='compare.html?scene='+(p.out?1:id+1);
- $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Each window samples three depth planes from a single room image. People and activities are outdoors only.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
+ $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Both windows reconstruct the same room from 25 color and depth captures. People and activities are outdoors only.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
  document.title=p.s.name+' · Parallax City';
  const url=new URL(location.href);url.searchParams.set('scene',id+1);if(touring())url.searchParams.set('mode',mode);
  history.replaceState(null,'',url)
@@ -205,7 +205,7 @@ $('quality').onchange=e=>{
  history.replaceState(null,'',url);panelInfo()
 };
 $('guests').onchange=e=>{settings.guests=+e.target.value;redraw()};
-$('layers').oninput=e=>{settings.layers=+e.target.value;$('layerCount').textContent=settings.layers+' / 3';redraw()};
+$('layers').oninput=e=>{settings.layers=+e.target.value;redraw()};
 settings.crowdMode='full';settings.lite=false;
 
 $('bodyDetail').onchange=e=>{settings.crowdMode=e.target.value;settings.lite=e.target.value==='lite';redraw()};

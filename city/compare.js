@@ -16,7 +16,7 @@ function stage(){
  s.add(sun2.clone(),world.children.find(o=>o.isHemisphereLight).clone());return s
 }
 const scenes=labels.map(stage),solo=stage(),object=group(solo);
-let spin=true,detail=false,yaw=.61,pitch=.26,zoom=1,token=0,frame=0;
+let sweeping=false,sweepTime=0,spin=true,detail=false,yaw=.61,pitch=.26,zoom=1,token=0,frame=0;
 const names={cafe:'Café set',fold:'Folding stool',low:'Coffee table',office:'Office chair',seat:'Armchair',shelf:'Wood shelf',shelves:'Bookcase',globe:'Globe pendant',tool:'Tool cabinet',bar:'Bar fixture',coat:'Coat rack',parcel:'Shipping box'};
 const all=[...new Set(places.slice(0,50).flatMap(p=>p.items.map(o=>o.k)))].filter(k=>k!=='box');
 for(const k of all)$('pieces').add(new Option(names[k]||k[0].toUpperCase()+k.slice(1),k));
@@ -38,10 +38,16 @@ function tab(v){
 }
 $('compareTab').onclick=()=>tab(false);$('itemsTab').onclick=()=>tab(true);
 $('spin').onclick=()=>$('spin').setAttribute('aria-pressed',spin=!spin);
-$('angle').oninput=redraw;
-for(const [k,a] of [['front',0],['corner',42],['side',90]])$(k).onclick=()=>{$('angle').value=a;redraw()};
-for(const c of document.querySelectorAll('main canvas:not(#city)')){
- c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);if(detail&&spin)$('spin').click()};
+function setSweep(on){
+ sweeping=on;
+ sweepTime=Math.asin(clamp((+$('angle').value-45)/55,-1,1));
+ $('sweep').setAttribute('aria-pressed',on);redraw()
+}
+$('sweep').onclick=()=>setSweep(!sweeping);
+$('angle').oninput=()=>setSweep(false);
+for(const [k,a] of [['front',0],['corner',42],['side',90]])$(k).onclick=()=>{$('angle').value=a;setSweep(false)};
+for(const c of document.querySelectorAll('main canvas:not(#city):not(#contact)')){
+ c.onpointerdown=e=>{setSweep(false);c.setPointerCapture(e.pointerId);if(detail&&spin)$('spin').click()};
  c.onpointermove=e=>{if(!c.hasPointerCapture(e.pointerId))return;
   if(detail){yaw-=e.movementX*.012;pitch=clamp(pitch+e.movementY*.01,-1.49,1.49)}
   else $('angle').value=+$('angle').value-e.movementX*.38;
@@ -60,6 +66,10 @@ function draw(scene,c,a,b,r){
  renderer.render(scene,cam);c.getContext('2d').drawImage(view,0,0)
 }
 function render(now){
+ if(sweeping&&!detail){
+   sweepTime+=Math.min(now-frame,80)*.00037;
+   $('angle').value=45+55*Math.sin(sweepTime);redraw()
+ }
  if(detail&&spin){yaw+=.00053*Math.min(now-frame,80);redraw()}frame=now;
  if(dirty){
   dirty=false;
@@ -96,10 +106,24 @@ const layers=[];
 scenes[0].traverse(n=>{if(n.isMesh)layers.push(n.material.uniforms)});
 $('layers').oninput=()=>{
  for(const u of layers)u.reveal.value=+$('layers').value;
- $('layerCount').textContent=$('layers').value+' / 3';redraw()
+ redraw()
 };
 if(!await photoReady)throw Error('Photo unavailable');
 $('layers').oninput();
+function inspect(){
+ if(!$('captures').open)return;
+ const ctx=$('contact').getContext('2d',{willReadFrequently:true});
+ ctx.save();ctx.translate(0,720);ctx.scale(1,-1);
+ ctx.drawImage(layers[0].stack.value.image,0,0);ctx.restore();
+ const depth=$('channel').value==='depth';
+ const pixels=ctx.getImageData(0,0,1280,720),data=pixels.data;
+ for(let i=0;i<data.length;i+=4){
+   if(depth)data[i]=data[i+1]=data[i+2]=255-data[i+3];
+   data[i+3]=255
+ }
+ ctx.putImageData(pixels,0,0)
+}
+$('captures').ontoggle=$('channel').onchange=inspect;inspect();
 const costs=scenes.map(cost);
 costs.forEach((b,i)=>{
  const c=cards[i],pct=100*(1-b.total/costs[1].total);

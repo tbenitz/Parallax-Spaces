@@ -33,7 +33,7 @@ document.getElementById('layers').value='3';
    assert.equal(Fields.stats().shared,0);
    assert.equal(Fields.stats().ready,1);
    const [photo,mesh,panels]=cards.map(c=>parseFloat(c.querySelector('output').textContent));
-   assert.equal(photo,2.72);
+   assert.equal(photo,3.52);
    assert(photo<mesh&&photo<panels);
    if(!id)console.log('Cafe MiB',{photo,mesh,panels});
    min=Math.min(mesh,min);max=Math.max(mesh,max);
@@ -44,7 +44,7 @@ document.getElementById('layers').value='3';
  const visit=(id,distance)=>Fields.windowPane(panes[id],{id,distance});
  let closed=0,disposed=0;
  const decodes=[];
- global.createImageBitmap=()=>new Promise(resolve=>decodes.push(()=>resolve({width:1800,height:396,close(){closed++}})));
+ global.createImageBitmap=()=>new Promise(resolve=>decodes.push(()=>resolve({width:1280,height:720,close(){closed++}})));
  const stale=visit(0,10);
  while(!decodes.length)await new Promise(r=>setTimeout(r,1));
  Fields.trim(++tick);
@@ -60,7 +60,7 @@ document.getElementById('layers').value='3';
    if(i<4)tex.addEventListener('dispose',()=>disposed++);
    else assert.equal(tex,Fields.atlas())
  }
- assert.equal(Fields.stats().bytes,8553600);
+ assert.equal(Fields.stats().bytes,11059200);
  ++tick;visit(1,16);visit(2,18);Fields.trim(tick);
  assert.equal(Fields.stats().ready,1);
  Fields.trim(++tick);
