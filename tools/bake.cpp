@@ -35,6 +35,9 @@ int main(int argc,char**argv){
   vector<uint8_t> pixels(W*H*4,255);vector<float> z(W*H,10000);
  #endif
   vector<P> q;
+  #ifdef FIELD
+  if(!clean)
+  #endif
   for(const Mesh&m:meshes){
    q.resize(m.v.size());
    for(int i=0;i<int(m.v.size());i++){
@@ -95,11 +98,27 @@ int main(int argc,char**argv){
     }
    }
   }
+  #ifdef FIELD
+  // Median depth preserves silhouettes. Filter only matching surfaces
+  // so a pixel at a chair edge cannot end up halfway across the room.
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+    int dst=((top+y)*1280+left+x)*4,src=(y*SS*W+x*SS)*4;
+    int samples[SS*SS];
+    for(int i=0;i<SS*SS;i++)samples[i]=pixels[src+4*(i/SS*W+i%SS)+3];
+    nth_element(samples,samples+4,samples+9);
+    int depth=samples[4],sum[3]={},count=0;
+    for(int i=0;i<SS*SS;i++){
+      const uint8_t*sample=&pixels[src+4*(i/SS*W+i%SS)];
+      if(abs(int(sample[3])-depth)>3)continue;
+      for(int j=0;j<3;j++)sum[j]+=sample[j];
+      count++;
+    }
+    for(int j=0;j<3;j++)sheet[dst+j]=(sum[j]+count/2)/count;
+    sheet[dst+3]=depth;
+  }
+  #else
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){
    int dst=((row*H+y)*cols*W+col*W+x)*4,src=(y*W+x)*4;
-   #ifdef FIELD
-   copy_n(&pixels[src],4,&sheet[dst]);
-   #else
    // Bleed edge color into the empty gutter before 4:2:0 compression.
    if(pixels[src+3]==255){
     sheet[dst]=74;sheet[dst+1]=60;sheet[dst+2]=52;
@@ -107,8 +126,8 @@ int main(int argc,char**argv){
       copy_n(&pixels[src+4*off],3,&sheet[dst]);break;
     }
    }else copy_n(&pixels[src],4,&sheet[dst]);
-   #endif
   }
+  #endif
  }
  #ifdef FIELD
  ofstream dest(string("tmp/")+argv[1]+".rgba",ios::binary);dest.write((char*)sheet.data(),sheet.size());

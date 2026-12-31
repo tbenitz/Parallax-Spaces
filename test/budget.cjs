@@ -61,7 +61,15 @@ document.getElementById('layers').value='3';
    else assert.equal(tex,Fields.atlas())
  }
  assert.equal(Fields.stats().bytes,11059200);
+ settings.playing=false;
  ++tick;visit(1,16);visit(2,18);Fields.trim(tick);
+ const fade=panes[1].material.uniforms;
+ assert.equal(fade.distant.value,Fields.atlas());
+ assert(Math.abs(fade.coarseMix.value-20/27)<.0001);
+ assert.equal(panes[2].material.uniforms.stack.value,Fields.atlas());
+ visit(1,10);
+ assert.equal(fade.coarseMix.value,0);
+ assert.equal(fade.distant.value,null);
  assert.equal(Fields.stats().ready,1);
  Fields.trim(++tick);
  assert.equal(disposed,3);assert.equal(closed,4);
