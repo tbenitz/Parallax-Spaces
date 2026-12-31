@@ -1,9 +1,11 @@
 'use strict';
 loadArt('cars','cars');
 const Life=(()=>{
-const timber=new T.MeshLambertMaterial({map:picture('city/wood.jpg'),color:0xa76a43}),
+let timber,tileMat,glassMaterial;
+function loadFixtureMaterials(){
+ timber=new T.MeshLambertMaterial({map:picture('city/wood.jpg'),color:0xa76a43});
  tileMat=new T.MeshLambertMaterial({map:picture('city/slate_floor_02.jpg'),color:0x938a83});
-const glassMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+ glassMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
  uniforms:{street:{value:picture('art/59.webp',false)}},
  vertexShader:`varying vec3 loc,n;void main(){
    loc=(modelMatrix*vec4(position,1.)).xyz;n=normalize(mat3(modelMatrix)*normal);
@@ -15,6 +17,7 @@ const glassMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,side
   float a=.075+.29*pow(1.-abs(dot(d,n)),3.);
   gl_FragColor=vec4(c*.88+vec3(.075,.103,.14),a);
  }`});
+}
 const hues=[0x123832,0x4d2626,0x213143,0x5b3c2c,0x281c2a,0x393328,0x1a212c];
 function title(p){
  const t=drawTexture(1024,100,(g,w,h)=>{
@@ -26,7 +29,7 @@ function title(p){
  });
  return new T.MeshBasicMaterial({map:t})
 }
-// Share the same low-resolution pair used by the upper floors until both
+// Alternate modes use a low-resolution panel pair until both
 // close-up textures arrive. Avoid keeping all 100 full-size textures resident.
 let interiors;
 function updateWalls(p,close){
@@ -290,6 +293,7 @@ function animate(p,t,focused){
 function update(){
  const quad=settings.detail==='quad';roomFixtures.visible=!quad;
  if(!quad&&!built){
+   loadFixtureMaterials();
    interiors=picture('art/interiors.webp');
    for(const p of places)if(!p.out){fixtures(p);shadows(p)}
    consolidate(roomFixtures);built=true
@@ -303,7 +307,7 @@ function update(){
    const d=p.distance;
    if(!p.sphere)p.sphere=new T.Sphere(new V3(p.x,p.out?4:2,p.z),p.out?11:5.6);
    p.g.visible=frustum.intersectsSphere(p.sphere);
-   if(!p.out&&!quad)updateWalls(p,d<21||p.wallPair&&d<29);
+   if(!p.out&&(!quad||p.wallPair))updateWalls(p,!quad&&(d<21||p.wallPair&&d<29));
    const windowOnly=quad&&!p.out;
    if(p.layers&&p.layers.visible===windowOnly){
       p.layers.visible=!windowOnly;
@@ -334,7 +338,7 @@ function update(){
       if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
     }
    }
-   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
+   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · '+(p.panes[0].material.uniforms.region.value.z===1?'close':'district')+' · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)
 }

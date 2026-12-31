@@ -14,7 +14,7 @@ global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.in
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
-for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
+for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/cost','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -48,7 +48,11 @@ let count=0;let time=0;let faults=[];
 settings.detail='quad';
 let windows=0;
 for(const p of places.filter(p=>!p.out)){
- go(p.id);cb(time+=90);await Promise.resolve();cb(time+=90);
+ go(p.id);cb(time+=90);
+ for(let i=0;i<200&&Fields.stats().pending;i++)await new Promise(resolve=>setTimeout(resolve,5));
+ cb(time+=90);
+ const stats=Fields.stats();
+ if(stats.ready>3||stats.bytes!==stats.ready*1800*396*4||stats.shared!==2400*265*4)throw Error('Window budget '+JSON.stringify(stats));
  const draws=[];
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
@@ -65,6 +69,7 @@ go(12);els.statepower.onchange({target:{value:'off'}});go(3);go(12);cb(time+=90)
 if(places[12].panes.some(p=>p.material.uniforms.lum.value>.3))throw Error('Room power');
 checkedStack=false;settings.detail='auto';
 cb(time+=90);
+if(Fields.stats().ready||Fields.stats().pending)throw Error('Retained photo detail');
 for(let p of places){
  go(p.id);
  if(!p.out&&(!p.side||!p.rear||Math.abs(p.side.rotation.y-Math.PI/2)>.001))throw Error('wall pair '+p.id);
@@ -86,4 +91,6 @@ console.log('Actions',count,'live groups',places.filter(p=>p.ready).length,'orbi
 let calls=0,tri=0,fr=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
 g.traverseVisible(o=>{if(o.isMesh&&fr.intersectsObject(o)){calls++;tri+=o.geometry.index.count*(o.count||1)/3}});
 console.log({calls,tri});
+settings.detail='quad';cb(time+=100);
+if(places.some(p=>!p.out&&(p.wallPair||p.layers.visible)))throw Error('Retained alternate panels');
 })();

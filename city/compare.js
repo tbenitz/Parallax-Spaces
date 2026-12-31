@@ -2,7 +2,7 @@
 (async()=>{
 const $=elem,params=new URLSearchParams(location.search);
 const id=clamp((Number(params.get('scene'))|0)-1,0,49),room=places[id];
-const labels=['Photo stack','3D furniture','Two photo panels'],notes=['Two triangles per window','Original textured meshes','Background and floor only'];
+const labels=['Photo stack','3D furniture','Two photo panels'],notes=['Two triangles per window · one shared sheet','Original textured meshes','Background and floor only'];
 const cards=labels.map((name,i)=>{
  const el=document.createElement('article');
  el.innerHTML='<div><h2>'+name+'</h2><small>'+notes[i]+'</small></div><canvas aria-label="'+name+'"></canvas><div><output>…</output><div class="detail"></div><div class="delta"></div></div>';
@@ -68,6 +68,10 @@ function render(now){
  }
  requestAnimationFrame(render)
 }
+let photoReady;
+for(const k of [0,1]){
+ const pane=Fields.make(k);photoReady=Fields.windowPane(pane,room,true);scenes[0].add(pane)
+}
 const maps=await Promise.all(['art/'+id+'.webp','art/side/'+id+'.webp',id%3===1?'city/slate_floor_02.jpg':'city/wood.jpg'].map(url=>new Promise((resolve,reject)=>{
  const t=picture(url);if(t.image)resolve(t);else{
    // Await the loader's completion without requesting another copy.
@@ -75,9 +79,6 @@ const maps=await Promise.all(['art/'+id+'.webp','art/side/'+id+'.webp',id%3===1?
  }
 })));
 room.wallPair={maps,ready:2};
-for(const k of [0,1]){
- const pane=Fields.make(k);Fields.windowPane(pane,room);scenes[0].add(pane)
-}
 for(const s of scenes.slice(1)){
  for(const side of [0,1]){
   const m=new T.MeshBasicMaterial({map:maps[side],vertexColors:true});
@@ -95,11 +96,10 @@ const layers=[];
 scenes[0].traverse(n=>{if(n.isMesh)layers.push(n.material.uniforms)});
 $('layers').oninput=()=>{
  for(const u of layers)u.reveal.value=+$('layers').value;
- $('layerCount').textContent=$('layers').value+' / 6';redraw()
+ $('layerCount').textContent=$('layers').value+' / 3';redraw()
 };
-await Promise.all(Object.values(layers[0]).filter(u=>u.value?.isTexture).map(u=>new Promise((resolve,reject)=>{
- const start=performance.now();function check(){if(u.value.image)resolve();else if(performance.now()-start>45000)reject(Error('Photo unavailable'));else requestAnimationFrame(check)}check()
-})));
+if(!await photoReady)throw Error('Photo unavailable');
+$('layers').oninput();
 const costs=scenes.map(cost);
 costs.forEach((b,i)=>{
  const c=cards[i],pct=100*(1-b.total/costs[1].total);

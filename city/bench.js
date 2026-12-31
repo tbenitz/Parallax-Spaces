@@ -27,7 +27,7 @@
      const c=canvases[i];c.width=w;c.height=w/1.6;
      draw(i,0);
      const b=cost((i?p.crowd:p.sliced).root);
-     card.querySelector('.detail').textContent=fmt(b.total)+' GPU estimate · '+b.tri.toLocaleString()+' triangles';
+     card.querySelector('.detail').textContent=fmt(b.total)+' GPU estimate ('+fmt(b.images)+' textures + '+fmt(b.meshBytes)+' buffers) · '+b.tri.toLocaleString()+' triangles';
      card.querySelector('output').textContent='— FPS'
    });
    $('report').textContent='Ready to test '+settings.guests+' people.'

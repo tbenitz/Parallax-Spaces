@@ -59,6 +59,7 @@ const architecture=(()=>{
    gl_Position=projectionMatrix*viewMatrix*world;}`,
   fragmentShader:`uniform sampler2D districtMap,masonry;
   uniform float cityLights;
+  ${Fields.stackGLSL}
   varying vec2 local,metres;
   varying vec3 params,ray,wp;
   float hash(vec2 a){return fract(sin(dot(a,vec2(37.589,83.13)))*9173.14);}
@@ -82,18 +83,8 @@ const architecture=(()=>{
     float slot=mod(floor(hash(vec2(seed,3.))*50.)+cell.x*13.+cell.y*21.,50.);
     vec2 tile=vec2(mod(slot,10.),4.-floor(slot/10.));
     vec2 halfWindow=size*metres;
-    vec2 frame=vec2(1.51515,1.);
-    frame*=max(halfWindow.x/frame.x,halfWindow.y)*2.24;
-    vec2 base=f*metres/frame+.5;
-    vec2 delta=ray.xy/dist*vec2(.048,.037);
-    vec3 room=vec3(0.);
-    for(int j=5;j>=0;j--){
-      float k=float(j);
-      vec2 uv=base+delta*(1.-k*.19);
-      vec2 slotUV=(vec2(mod(k,3.),1.-floor(k/3.))+uv)/vec2(3.,2.);
-      vec4 layer=textureLod(districtMap,(tile+slotUV)/vec2(10.,5.),clamp(log2(max(dist*.045,.1)),0.,1.));
-      if(layer.a>.48||j==0){room=layer.rgb;break;}
-    }
+    vec4 region=vec4(tile/vec2(10.,5.),.1,.2);
+    vec3 room=traceStack(districtMap,region,vec3(f*metres,0.),normalize(vec3(ray.xy,-ray.z)),2.*halfWindow,3.);
     room=pow(max(room,vec3(0.)),vec3(.4545));
     room*=.78+.22*smoothstep(0.,.15,1.-edge);
     float bright=cityLights*step(.403,v);

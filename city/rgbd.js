@@ -106,8 +106,36 @@ function make(kind){
  if(kind===1)pane.rotation.y=Math.PI/2;
  return pane
 }
-// Six RGBA exposures per room, packed in a 3 x 2 sheet. Both panes use
-// the same source and depth ordering. No walls or objects behind the pane.
+// Registered photographs. Window-local +Z points out of the glass.
+// Both the city facade and individual panes pass metres relative to the opening.
+const stackGLSL=`
+vec3 traceStack(sampler2D photos, vec4 region, vec3 origin, vec3 rd, vec2 span, float reveal){
+ const vec3 glass=vec3(.012,.017,.026);
+ if(rd.z>=-.001)return glass;
+ vec2 aspect=vec2(600./396.,1.);
+ float unit=max(span.x/aspect.x,span.y);
+ vec2 frame=aspect*unit*1.16;
+ vec2 cell=region.zw/vec2(3.,1.);
+ vec2 margin=.5/(vec2(textureSize(photos,0))*cell);
+ for(int i=2;i>=0;--i){
+   if(float(i)>=reveal)continue;
+   float depth=unit*(i==2?.026:i==1?.086:.15);
+   float t=(-depth-origin.z)/rd.z;
+   if(t<0.)continue;
+   vec2 hit=origin.xy+rd.xy*t;
+   // Fixed reference lens (eye at 1.8 units). Project all cuts back into
+   // registration at that eye. Never fit the picture to a moving camera.
+   vec2 uv=hit/(frame*(1.+depth/(1.8*unit)))+vec2(.5,span.x/span.y>1.8?.43:.5);
+   if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
+   vec2 at=region.xy+cell*(vec2(float(i),0.)+clamp(uv,margin,1.-margin));
+   vec4 sampleRGBA=textureLod(photos,at,0.);
+   if(sampleRGBA.a>.5){
+     vec2 border=min(uv,1.-uv);
+     return mix(glass,sampleRGBA.rgb,smoothstep(0.,.035,min(border.x,border.y)));
+   }
+ }
+ return glass;
+}`;
 const photoShader=`
 uniform sampler2D stack;
 uniform vec2 span;
@@ -115,59 +143,81 @@ uniform float reveal,lum;
 uniform vec4 region;
 varying vec3 p,eye;
 varying float vz;
+${stackGLSL}
 void main(){
  vec3 ray=normalize(p-eye);
- // Keep the aperture crop fixed. Bound the slope at grazing angles so
- // every ray lands inside the overscan of its own photograph.
- vec2 slope=ray.xy/max(-ray.z,.001);
- vec2 offset=slope/sqrt(1.+dot(slope,slope));
- vec2 size=vec2(1.51515,1.);
- size*=max(span.x/size.x,span.y)*1.117;
- vec2 base=p.xy/size+vec2(.5,span.x>7.?.425:.5);
- vec3 color=vec3(0.);
- float lod=clamp(log2(max(.1,-vz*.085)),0.,region.z<.5?1.:2.);
- for(int j=5;j>=0;j--){
-   float layer=float(j);
-   if(layer>=reveal)continue;
-   vec2 uv=base+offset*vec2(.049,.038)*(1.-layer*.19);
-   vec2 at=vec2(mod(layer,3.),1.-floor(layer/3.));
-   vec4 hit=textureLod(stack,region.xy+region.zw*(at+uv)/vec2(3.,2.),lod);
-   if(hit.a>.48||j==0){color=hit.rgb;break;}
- }
+ vec3 color=traceStack(stack,region,p,ray,span,reveal);
  color=max(1.055*pow(color,vec3(1./2.4))-.055,vec3(0.));
  float glare=.035+.24*pow(1.-abs(ray.z),3.);
  color=mix(color*lum,vec3(.26,.32,.4),glare);
  gl_FragColor=vec4(mix(color,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
 }`;
-const detail=new Map();
-function atlas(){return picture('art/room-stacks/district.webp?v=24')}
-function windowPane(pane,room){
+const detail=new Map(),retry=new Map(),limit=3;
+let district;
+function compact(t){
+ t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=false;
+ t.minFilter=t.magFilter=T.LinearFilter;
+ return t
+}
+function atlas(){
+ if(!district)district=compact(loader2.load('art/room-stacks/district.webp?v=25',redraw));
+ return district
+}
+function release(id,e){
+ detail.delete(id);e.controller.abort();
+ for(const u of e.bindings)if(u.stack.value===e.t)u.stack.value=null;
+ e.t.dispose();e.t.image?.close();e.t.image=null
+}
+function reserve(id){
+ // Life visits visible rooms in ascending distance. Protect only rooms
+ // already selected this frame, including requests still in flight.
+ if(detail.size>=limit){
+   const victim=[...detail].find(([,a])=>a.tick!==tick);
+   if(!victim)return;
+   release(...victim)
+ }
+ const t=compact(new T.Texture()),controller=new AbortController();
+ t.name='art/room-stacks/'+id+'.webp?v=25';t.flipY=false;
+ const e={t,controller,bindings:new Set(),tick};detail.set(id,e);
+ e.ready=fetch(t.name,{signal:controller.signal}).then(r=>{
+   if(!r.ok)throw Error('Stack '+id+' HTTP '+r.status);
+   return r.blob()
+ }).then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
+   if(detail.get(id)!==e){img.close();return}
+   if(img.width!==1800||img.height!==396){img.close();throw Error('Unexpected stack size '+id)}
+   t.image=img;t.needsUpdate=true;redraw();return true
+ }).catch(err=>{
+   if(detail.get(id)!==e)return;
+   retry.set(id,performance.now()+10000);release(id,e);console.warn(err);redraw()
+ });
+ return e
+}
+function stats(){
+ let bytes=0,ready=0;
+ for(const {t} of detail.values())if(t.image){bytes+=textureBytes(t);ready++}
+ return {bytes,ready,limit,pending:detail.size-ready,shared:textureBytes(district)}
+}
+function windowPane(pane,room,isolated=false){
  if(!pane.capture)pane.capture=pane.material;
  if(!pane.windowMat){
-   const uniforms={span:{value:pane.capture.uniforms.span.value},stack:{value:null},region:{value:new T.Vector4()},reveal:{value:6},lum:{value:1}};
+   const uniforms={span:{value:pane.capture.uniforms.span.value},stack:{value:null},region:{value:new T.Vector4()},reveal:{value:3},lum:{value:1}};
    pane.windowMat=new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms})
  }
  pane.material=pane.windowMat;
  const u=pane.material.uniforms,id=room.id;
- // Comparison pages load only one room. In the city keep full sheets
- // around the camera, with hysteresis and a shared atlas beyond them.
  let entry=detail.get(id);
- const isolated=room.distance===undefined;
- if(isolated||room.distance<19||entry&&room.distance<24){
-   if(!entry){
-     const t=loader2.load('art/room-stacks/'+id+'.webp?v=24',redraw);
-     t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;
-     entry={t};detail.set(id,entry)
-   }
-   entry.tick=tick
+ if(isolated||room.distance<(entry?17:14)){
+   if(!entry&&!(retry.get(id)>performance.now()))entry=reserve(id);
+   if(entry)entry.tick=tick
  }
- if(isolated||entry?.tick===tick&&entry.t.image){
-   u.stack.value=entry.t;u.region.value.set(0,0,1,1)
+ if(entry&&entry.tick===tick&&(isolated||entry.t.image)){
+   entry.bindings.add(u);u.stack.value=entry.t;u.region.value.set(0,0,1,1)
  }else{
    u.stack.value=atlas();u.region.value.set(id%10/10,(4-Math.floor(id/10))/5,.1,.2)
  }
  u.lum.value=settings.lights&&room.power!=='off'?1:.19;
- u.reveal.value=settings.layers??6
+ u.reveal.value=settings.layers??3;
+ return entry?.ready
 }
 const axis=new V(),v=new V(),qc=new THREE.Quaternion(),rot=new THREE.Matrix4(),up=new V(0,1,0),m=new THREE.Matrix4();
 function set(pane,tex,camera,lum,depth){
@@ -218,16 +268,10 @@ function fetchField(id,tick){
  a.touch=tick;return a.tex
 }
 function trim(tick){
- for(const [id,e] of detail)if(tick-e.tick>4){
-   for(const pane of places[id].panes){
-     const u=pane.windowMat?.uniforms;
-     if(u&&u.stack.value===e.t)u.stack.value=null
-   }
-   e.t.dispose();detail.delete(id)
- }
+ for(const [id,e] of detail)if(e.tick!==tick)release(id,e);
  for(let [id,a] of cache)if(a.tex&&a.touch+16<tick){
    a.tex.dispose();a.tex.image.close();cache.delete(id)
  }
 }
-return {make,set,fetchField,trim,windowPane,atlas}
+return {make,set,fetchField,trim,windowPane,atlas,stackGLSL,stats}
 })();
