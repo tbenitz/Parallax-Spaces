@@ -30,13 +30,14 @@ function togglePause(){
 settings.playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;togglePause();
 function panelInfo(){
  let p=places[focusId],id=p.id;
+ $('concertSettings').hidden=id!==52;
  $('placeName').textContent=p.s.name;
  $('solo').href='room.html?scene='+(p.out?1:id+1);
  $('activity').replaceChildren(new Option('Scene mix','mix'),new Option('Empty','still'));
  for(let k of [...p.s.actions,...p.s.effects])$('activity').append(new Option((p.out?OUTDOOR:INDOOR)[k],k));
  $('activity').value=settings.act;
  $('compare').href='compare.html?scene='+(p.out?1:id+1);
- $('summary').textContent=id===52?'400 full-body spectators in Scene mix and Concert crowd. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Both panes sample one stack. Drag around the corner to inspect the furniture. Each window uses two triangles.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
+ $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Both panes sample one stack. Drag around the corner to inspect the furniture. Each window uses two triangles.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
  document.title=p.s.name+' · Parallax City';
  const url=new URL(location.href);url.searchParams.set('scene',id+1);history.replaceState(null,'',url)
 }
@@ -154,6 +155,8 @@ $('quality').onchange=e=>{
  const url=new URL(location.href);url.searchParams.set('quality',settings.detail);
  history.replaceState(null,'',url);panelInfo()
 };
+$('guests').onchange=e=>{settings.guests=+e.target.value;redraw()};
+$('bodyDetail').onchange=e=>{settings.lite=e.target.value==='lite';redraw()};
 $('moveSpeed').onchange=e=>settings.speed=+e.target.value;
 $('resolution').onchange=()=>resize();
 $('stats').onchange=e=>$('perf').hidden=!e.target.checked;
@@ -243,7 +246,7 @@ function render(ms){
  frames++;
  if(ms-displayTime>1000||!$('perf').hidden&&!settings.playing){
    fps=1000*frames/Math.max(1,ms-displayTime);displayTime=ms;frames=0;
-   if(!$('perf').hidden)$('perf').textContent=(settings.playing?Math.round(fps)+' fps':'Paused')+' · '+places[focusId].display+' · '+renderer.info.render.calls+' draws · '+renderer.info.render.triangles.toLocaleString()+' scene triangles';
+   if(!$('perf').hidden)$('perf').textContent=(settings.playing?(fps<10?fps.toFixed(1):Math.round(fps))+' fps':'Paused')+' · '+places[focusId].display+' · '+renderer.info.render.calls+' draws · '+renderer.info.render.triangles.toLocaleString()+' scene triangles';
    if(!$('resolution').value||+$('resolution').value===0){
      let s=scale;
      if(fps<22&&settings.playing)scale=Math.max(.54,scale-.12);else if(fps>49)scale=Math.min(1,scale+.04);

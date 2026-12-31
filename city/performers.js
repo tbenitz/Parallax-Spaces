@@ -37,6 +37,15 @@ const Performers=(()=>{
    root.position.x=x;root.rotation.y=f.dir*Math.PI*.5;
    if(f.stride<.2)root.rotation.y+=f.dir*(f.action==='browse'?1.48:-.84);
    pose(f.stride>.2?'andar':f.action==='browse'?'apontar':'parado',clock2*(.62+.1*(p.id%3))+p.id*.7);
+   if(!rig.bag){
+     const bag=rig.bag=group(stage);
+     cuboid(bag,0xbc8047,0,-.28,0,.19,.31,.27);
+     for(const z of [-.08,.08])cuboid(bag,0x634121,0,-.06,z,.013,.15,.012);
+     cuboid(bag,0x634121,0,.01,0,.013,.014,.17);
+     rig.hand=root.getObjectByName('Mao_D')
+   }
+   rig.bag.visible=f.action==='shop';
+   if(rig.bag.visible){rig.hand.getWorldPosition(rig.bag.position);rig.bag.rotation.y=root.rotation.y}
    p.g.worldToLocal(local.copy(cam.position));target.set(x,1.1,0);
    eyeCam.position.copy(local);eyeCam.lookAt(target);
    eyeCam.fov=360/Math.PI*Math.atan(1.275/local.distanceTo(target));eyeCam.updateProjectionMatrix();
@@ -44,6 +53,21 @@ const Performers=(()=>{
    const alpha=renderer.getClearAlpha(),prior=renderer.getRenderTarget();renderer.getClearColor(clear);
    renderer.setRenderTarget(p.actorTarget);renderer.setClearColor(0,0);renderer.render(stage,eyeCam);
    renderer.setRenderTarget(prior);renderer.setClearColor(clear,alpha);p.actorVisible=true
+ }
+ // Collapse nearby bind-pose vertices while retaining UV seams. Each
+ // surviving vertex follows its original skeleton through the whole clip.
+ function reduced(src){
+   const ids=new Map(),leaders=[],a=src.attributes.position,idx=src.index.array,out=[];
+   for(let i=0;i<a.count;i++){
+     const key=[a.getX(i),a.getY(i),a.getZ(i)].map(v=>Math.round(v*13)).join('/');
+     if(!ids.has(key))ids.set(key,i);
+     leaders.push(ids.get(key))
+   }
+   for(let i=0;i<idx.length;i+=3){
+     const a=idx[i],b=idx[i+1],c=idx[i+2];
+     if(leaders[a]!==leaders[b]&&leaders[a]!==leaders[c]&&leaders[b]!==leaders[c])out.push(a,b,c)
+   }
+   return {leaders,index:new T.BufferAttribute(new Uint16Array(out),1)}
  }
  // Pose groups share vertex buffers across 400 independent ground transforms.
  function audience(p,t,show){
@@ -57,27 +81,36 @@ const Performers=(()=>{
        geo.setAttribute('position',new T.BufferAttribute(new Float32Array(src.attributes.position.count*3),3).setUsage(T.DynamicDrawUsage));
        const n=new T.InstancedMesh(geo,new T.MeshLambertMaterial({map:rig.body.material.map,side:T.DoubleSide}),20);
        n.frustumCulled=false;root.add(n);
+       rig.reduced??=reduced(src);
        batches.push({n,rig,clip:['torcer','acenar','comemorar','parado','pular','torcer','parado'][i%7]});
        for(let j=0;j<20;j++){
-         const k=(i*20+j)*137%400,col=k%25,row=Math.floor(k/25);
+         const k=(j*20+i)*137%400,col=k%25,row=Math.floor(k/25);
          let x=(col-12)*.73+(rand(k+25)-.5)*.115,z=1.19+row*.585+(rand(k+11)-.5)*.1;
          if(row>=11&&Math.abs(x)>6.05)x+=Math.sign(x)*2.71;
          dummy.position.set(x,0,z);dummy.rotation.set(0,Math.PI+Math.atan2(x*.77,z+4)+.4*(rand(k+9)-.5),0);
          dummy.scale.set(.85+rand(k+6)*.21,.86+rand(k+3)*.24,.94);dummy.updateMatrix();
          n.setMatrixAt(j,dummy.matrix);n.setColorAt(j,tint.setHSL(rand(k+8),.38,.43+rand(k+52)*.43));
-         dummy.position.y=.027;dummy.rotation.set(-Math.PI*.5,0,0);dummy.scale.set(.9,.63,1);dummy.updateMatrix();shadows.setMatrixAt(k,dummy.matrix)
+         dummy.position.y=.027;dummy.rotation.set(-Math.PI*.5,0,0);dummy.scale.set(.9,.63,1);dummy.updateMatrix();shadows.setMatrixAt(j*20+i,dummy.matrix)
        }
      }
-     p.crowd={root,batches,last:-1}
+     p.crowd={root,batches,shadows,last:-1}
    }
    const c=p.crowd;c.root.visible=true;
+   const count=settings.guests??400,lite=settings.lite??true;
+   if(c.count!==count||c.lite!==lite){
+     c.last=-1;c.count=c.shadows.count=count;c.lite=lite;
+     for(const {n,rig} of c.batches){
+       n.count=count/20;
+       n.geometry.setIndex(lite?rig.reduced.index:rig.body.geometry.index)
+     }
+   }
    if(t-c.last<.055&&t>=c.last)return;
    c.last=t;
    for(const [i,{n,rig,clip}] of c.batches.entries()){
      rig.root.position.x=0;rig.root.rotation.y=0;rig.pose(clip,t*(.68+rand(i+53)*.47)+i*.938);
      const pos=n.geometry.attributes.position;
      for(let j=0;j<pos.count;j++){
-       rig.body.getVertexPosition(j,local).applyMatrix4(rig.body.matrixWorld);
+       rig.body.getVertexPosition(lite?rig.reduced.leaders[j]:j,local).applyMatrix4(rig.body.matrixWorld);
        pos.setXYZ(j,local.x,local.y,local.z)
      }
      pos.needsUpdate=true;n.geometry.computeVertexNormals()

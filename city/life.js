@@ -185,7 +185,7 @@ function animate(p,t,focused){
   }
   assets.bg=was;l.tex.needsUpdate=true
  }
- if(!p.fig)p.fig=layer(p,'fig',512,320,4,2.5,1.23,lane);
+ if(!p.fig)p.fig=layer(p,'fig',!out&&settings.detail==='quad'?1:512,!out&&settings.detail==='quad'?1:320,4,2.5,1.23,lane);
  const f=p.fig;ctx=f.g;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,512,320);
  const duration=out?11:10,seq=Math.floor(t/duration),time=t%duration;
  const action=concert?'guitar':s.actions.includes(act)?act:s.actions[(seq+id)%s.actions.length];
@@ -279,7 +279,7 @@ function update(){
       if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
     }
    }
-   p.display=p.crowd?.root.visible?'400 spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
+   p.display=p.crowd?.root.visible?p.crowd.count+' spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)
 }

@@ -2,7 +2,7 @@
 
 **[Explore Parallax City V2](https://tbenitz.github.io/Parallax-Spaces/city.html)** · [Controls, rendering and baking guide](CITY.md)
 
-[Photo stack](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) is the default. Drag to orbit and compare the cat and lamp against the distant shelves. In Scene controls set Photo depth to zero to flatten the layers, or choose Adaptive 3D to compare the previous renderer.
+[Shared photo stack](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) is the default. Pause and orbit around the café to see one shopper and the same furniture through both panes. [Compare rooms](https://tbenitz.github.io/Parallax-Spaces/compare.html) with linked cameras and estimated GPU asset memory, inspect [furniture](https://tbenitz.github.io/Parallax-Spaces/compare.html?tab=furniture), or [test a 400-person audience](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=53&stats=1).
 
 Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Try the rendering options in Scene controls to compare baked depth views with the close-up meshes.
 

@@ -22,15 +22,17 @@ Click the location name for a searchable picker. The map opens with **M**. Amber
 
 On touchscreens select Walk or Fly, steer with the left thumb and drag to turn. Open **Scene controls** to change the activity, adjust resolution, view performance or compare rendering modes. The lights switch affects the featured sites. The skyline keeps its own lighting.
 
-## Photo stack
+## Shared photo stack
 
-[Open the café](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) or select **Scene controls → Rendering → Photo stack**. This is the city default. Pause with Space and drag to orbit. Set **Photo depth** to zero and the photos move together. Set it back to one to see the cat, hanging light, café table and background shift independently.
+[Open the café](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) and pause with Space. Drag horizontally to see a frozen stride from the front and side. Both window quads address the same room in metres. The side aperture rotates its rays into the front aperture’s coordinate system. Rays can also exit through the opposite opening.
 
-Each opening is one quad. The fragment shader steps along the viewing ray through six registered transparent exposures and one opaque background. Each exposure uses its own depth and crop. A sample with alpha greater than 0.2 wins and stops the loop. The live person is sampled between foreground and distant furniture. There is no room intersection test, indoor model fetch or furniture capture lookup in this path.
+The baker samples textured furniture into a sparse volume of transparent slices at 64 samples per metre. It packs eight 8 × 8 slices per block in RGB565, reserving zero for air. A 3D lookup texture skips empty blocks. The first opaque sample along the viewing ray wins. Both panes use the same floor projection, ceiling and two photographic background planes. Those planes are evaluated in the shader. Near furniture has depth, while objects painted into the background remain flat. Thin parts can alias at close range. The 50 gzip files total about 5.16 MiB on disk. Nearby stacks load within 28 m and are released beyond 34 m or when culled.
 
-The 22 photographic cutouts in `art/slices.webp` share a GPU texture array. The placement table in `city/rgbd.js` composes them differently for each site. The two storefronts on a corner are independently composed photographs, so they do not provide a continuous volumetric reconstruction. Extreme angles can reveal mirrored bleed at the edge of a background. The opaque image contains some fixed details. Outdoor lots retain adaptive rendering. Upper floors sample a simplified foreground and background.
+There are 100 storefront openings, totaling 200 window triangles before culling. Frames and the city cost extra. A full-body rig is rendered separately to a 256 × 256 image for each nearby active room, with a camera matched to the viewer. Both panes read this same layer. Occlusion uses the actor’s centre plane, which can be approximate at the limbs. The stack uses walking, browsing, shopping and idle poses. Adaptive mode retains the original illustrated activity props.
 
-There are 100 openings across the 50 corner locations, totaling 200 interior triangles before culling. Frames, streets, vehicles, towers and outdoor locations contribute to the whole-scene triangle count shown on the performance display.
+[Compare](https://tbenitz.github.io/Parallax-Spaces/compare.html) uses linked cameras for the shared stack, a textured mesh reference and a two-panel baseline without loose furniture. Estimates count static texture and buffer payloads per isolated room. They exclude the character pass, runtime overhead, CPU data, shared savings across sites and the rest of the city. [Furniture](https://tbenitz.github.io/Parallax-Spaces/compare.html?tab=furniture) uses the original mesh assets.
+
+The [concert](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=53&stats=1) has 400 instanced 3D spectators sharing two skeletons and 20 animation groups. In Scene controls select 100, 200 or 400, then Economy 3D or Full 3D. Press P to compare against an empty venue. Scene triangle counts describe the main pass.
 
 ## Other rendering options
 
@@ -44,7 +46,7 @@ The 35-block district has 50 named corner interiors and 20 outdoor lots. Each is
 * Adaptive mode requests full meshes within 14 m indoors and 26 m outdoors. At middle distance up to five visible sets sample detailed sheets. Very distant outdoor lots use a shared eight-angle atlas. The browser caches decoded model assets for reuse. Pausing stops drawing once the scene is idle.
 * Baked views forces the capture path for the featured objects. Show depth visualizes just those objects. Close-up models requests nearby meshes over an extended range. Examples of query parameters are `scene=52`, `quality=field`, `quality=depth`, `mode=fly` and `paused=1`.
 
-This is an interactive approximation. Artwork on both walls, venue panels and some equipment remains flat. The people use jointed textured cutouts with a reserved lane. The outdoor locations are city installations, so the boardwalk and alpine lookout occupy urban lots. Occluded surfaces can have gaps and fine edges can shift as the closest camera changes. The adaptive mode uses meshes for close inspection. You can walk around the buildings and outdoor sets. The glass storefronts are exterior views.
+This is an interactive approximation. Artwork on both walls, venue panels and some equipment remains flat. The alternate indoor modes and other street performers use jointed textured cutouts with a reserved lane. The outdoor locations are city installations, so the boardwalk and alpine lookout occupy urban lots. Occluded surfaces can have gaps and fine edges can shift as the closest camera changes. The adaptive mode uses meshes for close inspection. You can walk around the buildings and outdoor sets. The glass storefronts are exterior views.
 
 ## Rebuilding
 
@@ -53,7 +55,10 @@ The checked-in assets are ready for static HTTPS hosting. Open `city.html` with 
 The repository includes its packed source models, so you can edit `city/sets.js` and rebake without fetching any GLBs. For development use Node 22+, sharp, @napi-rs/canvas and a C++17 compiler with OpenMP and libwebp. Run these from the repository root on Linux.
 
 ```sh
-mkdir -p tmp
+mkdir -p tmp city/stacks
+g++ -O3 -std=c++17 tools/slices.cpp -o tmp/slices
+STACK=1 node tools/bake.cjs 0 50
+node test/people.cjs
 g++ -O3 -std=c++17 -fopenmp tools/bake.cpp -lwebp -o tmp/bake
 node tools/bake.cjs
 node tools/far.cjs
