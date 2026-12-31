@@ -1,8 +1,10 @@
 # Parallax Spaces
 
-**[Explore Parallax City](https://tbenitz.github.io/Parallax-Spaces/city.html)** · [Controls, rendering and baking guide](CITY.md)
+**[Explore Parallax City](https://tbenitz.github.io/Parallax-Spaces/)** · [Controls, rendering and baking guide](CITY.md)
 
-[Shared photo stack](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) is the default. Pause and orbit around the café to see one shopper and the same furniture through both panes. [Compare rooms](https://tbenitz.github.io/Parallax-Spaces/compare.html) with linked cameras and estimated GPU asset memory, inspect [furniture](https://tbenitz.github.io/Parallax-Spaces/compare.html?tab=furniture), or [test a 400-person audience](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=53&stats=1).
+Choose a camera tour from the bottom bar. [Free roam](https://tbenitz.github.io/Parallax-Spaces/?mode=roam) follows sidewalks, [Drone](https://tbenitz.github.io/Parallax-Spaces/?mode=drone) banks through the district and [Slow mo](https://tbenitz.github.io/Parallax-Spaces/?mode=swing) descends to four storefronts. Drag or press WASD for manual control. Open **Modes** to explore the older demos and benchmarks.
+
+[Shared photo stack](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) now includes depth-tested 3D occupants and foreground furniture by default. Pause and orbit around the café to see one shopper and the same furniture through both panes. [Compare rooms](https://tbenitz.github.io/Parallax-Spaces/compare.html) with linked cameras and estimated GPU asset memory, inspect [furniture](https://tbenitz.github.io/Parallax-Spaces/compare.html?tab=furniture), or [test a 400-person audience](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=53&stats=1).
 
 [Compare the crowd at 400 people](https://tbenitz.github.io/Parallax-Spaces/crowd.html) with a sequential FPS test and estimated GPU memory. In the storefront comparison, drag Photo layers to inspect each transparent image. Both storefronts and upper floors reuse new photo-style artwork from art/world-building.
 
@@ -14,11 +16,11 @@ Walk or fly around 35 blocks. Click the map or search for any of the 70 featured
 
 Choose a room in the top menu, then try **Front**, **Corner**, **Side** or **Inside**. Drag to orbit around two connected panes and scroll to zoom. Both panes look into the same Three.js scene. The floor, walls, ceiling, furniture, lights, fan and pedestrian have 3D positions. Each interior pairs its own back wall with a different full-height side panel. For example, [the dry cleaner](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=3) has bagged clothing along the side, and [the bank](https://tbenitz.github.io/Parallax-Spaces/city.html?scene=49) has a vault. The activity menu offers walking, shopping with a bag, browsing, waving, pointing, cheering and waiting. Only the selected room loads its models. Paused scenes stop drawing once the camera settles. Slower devices automatically scale down the drawing resolution. The separate gallery retains the wider activity collection and outdoor spaces.
 
-A browser gallery of 50 interiors and 20 outdoor locations. The [gallery](https://tbenitz.github.io/Parallax-Spaces/) shows one animated scene at a time. The [façade](https://tbenitz.github.io/Parallax-Spaces/wall.html) puts nine interiors on one building and runs them from a shared clock. Two windows have people and two are dark. On narrow screens, it shows eight windows.
+A browser gallery of 50 interiors and 20 outdoor locations. The [gallery](https://tbenitz.github.io/Parallax-Spaces/gallery.html) shows one animated scene at a time. The [façade](https://tbenitz.github.io/Parallax-Spaces/wall.html) puts nine interiors on one building and runs them from a shared clock. Two windows have people and two are dark. On narrow screens, it shows eight windows.
 
 ## Open it
 
-Open `index.html` from the extracted folder or serve the repository root as a static site. Keep the art directory beside the HTML files. The gallery runs locally with no build step, web fonts, model downloads or external runtime dependencies.
+Open `gallery.html` from the extracted folder or serve the repository root as a static site. Keep the art directory beside the HTML files. The gallery runs locally with no build step, web fonts, model downloads or external runtime dependencies.
 
 Search by location, category or activity. Try **spin cycle**, **TV broadcast**, **ceiling fan**, **concert**, **basketball** or **dog walk**. **Scene mix** rotates through compatible performances. The atmosphere options isolate one ambient effect and still allow people. Turning **People** off keeps equipment, weather and road traffic. **Empty space** clears moving actors, vehicles and ambient effects. Use **Lights** to switch between full lighting and a darkened scene. The camera can move even when the room is empty.
 
@@ -30,7 +32,7 @@ Drag across the view to pan. Auto pan resumes after a short hold. Use the arrows
 
 ```html
 <iframe title="Coffee shop" width="480" height="300" loading="lazy"
-  src="index.html?scene=1&embed=1&activity=sip&auto=0&seed=12"></iframe>
+  src="gallery.html?scene=1&embed=1&activity=sip&auto=0&seed=12"></iframe>
 ```
 
 The parent can send `{ type: 'parallax-spaces', x: 0.4, y: 0, people: true, lights: true, playing: true }` with postMessage. Camera values range from −1 to 1. Supplying a camera offset hands camera control to the parent. Send `auto: true` to resume automatic motion. Hidden or offscreen previews suspend updates and very small embeds hold a still frame.

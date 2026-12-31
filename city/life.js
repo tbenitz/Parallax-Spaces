@@ -308,9 +308,12 @@ function update(){
       p.layers.visible=!windowOnly;
       freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null
    }
+   if(windowOnly&&p.g.visible){
+     const dx=cam.position.x-p.x,dz=cam.position.z-p.z;
+     if(dx*cos(p.a)-dz*sin(p.a)<4&&dx*sin(p.a)+dz*cos(p.a)<2.8)p.g.visible=false
+   }
    if(!p.out){
-
-     if(!windowOnly||!p.g.visible||d>52)Performers.expose(p,false)
+     if(!windowOnly||!p.g.visible||d>=52)Performers.expose(p,false)
    }
    if(!p.g.visible)continue;
    const near=d<(p.out?26:14),want=(settings.detail==='mesh'||(settings.detail==='auto'||quad&&p.out)&&near)&&d<43&&hi++<4;
@@ -322,7 +325,7 @@ function update(){
    p.sign.color.setHex(settings.lights?0xffffff:0x666679);
    if(d<52)animate(p,clock2,focused);
    else if(p.fig){if(p.lead)p.lead.root.visible=false;if(p.brush)p.brush.root.visible=false;if(p.crowd)p.crowd.root.visible=false;if(p.sliced)p.sliced.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
-   if(windowOnly&&d<52)Performers.expose(p,!!p.fig&&Fields.guests(p)==='moving');
+   if(windowOnly&&d<52)Performers.expose(p,!!p.fig);
    for(const [opening,pane] of p.panes.entries()){
     pane.visible=windowOnly||!!tex;
     if(windowOnly){
@@ -332,7 +335,7 @@ function update(){
       if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
     }
    }
-   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
+   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · '+(p.actorVisible||p.propsVisible?'3D depth pass':'2 triangles/window'):use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)
 }

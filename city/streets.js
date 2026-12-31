@@ -49,12 +49,12 @@ const architecture=(()=>{
  const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
  const shared={};
- for(const [key,file] of Object.entries({lifeMap:'life',p0:'far0',p1:'far1',p2:'far2',p3:'far3',library:46,media:19,kitchen:13,desk:14,office:21,lamp:53,tree:59,chair:63,pendant:56})){
+ for(const [key,file] of Object.entries({lifeMap:'life',p0:'far0',p1:'far1',p2:'far2',p3:'far3',library:46,media:19,kitchen:13,office:21,lamp:53,tree:59,chair:63,pendant:56})){
    const t=picture('art/world-building/'+file+'.webp');
    t.wrapS=t.wrapT=T.ClampToEdgeWrapping;shared[key]={value:t}
  }
  const glassTower=new T.ShaderMaterial({
-  uniforms:{...shared,cityLights:{value:1},cityPeople:{value:1},boards:{value:picture('city/wood.jpg')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
+  uniforms:{...shared,upperActors:{value:null},cityLights:{value:1},cityPeople:{value:1},boards:{value:picture('city/wood.jpg')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
   vertexShader:`attribute vec3 grid;varying vec2 local,metres;varying vec3 params,ray,wp;
    void main(){
    mat4 mat=modelMatrix*instanceMatrix;
@@ -62,7 +62,7 @@ const architecture=(()=>{
    metres=vec2(length(mat[0].xyz),length(mat[1].xyz))/grid.xy;local=uv*grid.xy;params=grid;wp=world.xyz;vec3 d=world.xyz-cameraPosition;
    ray=vec3(dot(d,normalize(mat[0].xyz)),d.y,-dot(d,normalize(mat[2].xyz)));
    gl_Position=projectionMatrix*viewMatrix*world;}`,
-  fragmentShader:`uniform sampler2D lifeMap,p0,p1,p2,p3,library,media,kitchen,desk,office,lamp,tree,chair,pendant,boards,masonry;uniform float cityTime,cityLights,cityPeople;varying vec2 local,metres;varying vec3 params,ray,wp;
+  fragmentShader:`uniform sampler2D lifeMap,p0,p1,p2,p3,library,media,kitchen,upperActors,office,lamp,tree,chair,pendant,boards,masonry;uniform float cityTime,cityLights,cityPeople;varying vec2 local,metres;varying vec3 params,ray,wp;
   vec4 cutout(float id,vec2 uv,float lod){
    return textureLod(lifeMap,(vec2(mod(id,4.),3.-floor(id/4.))+clamp(uv,.02,.98))*.25,min(lod,3.));
   }
@@ -105,7 +105,7 @@ const architecture=(()=>{
     vec2 q1=start+slope*1.79;
     vec2 b=(q1-vec2((pick-.5)*2.18,-1.7))/2.55+vec2(.5,0.);
     if(all(lessThan(abs(b-.5),vec2(.5)))){
-      vec4 s=pick<.2?textureLod(library,b,lod):pick<.4?textureLod(media,b,lod):pick<.6?textureLod(kitchen,b,lod):pick<.8?textureLod(desk,b,lod):textureLod(office,b,lod);
+      vec4 s=pick<.2?textureLod(library,b,lod):pick<.4?textureLod(media,b,lod):pick<.6?textureLod(kitchen,b,lod):pick<.8?cutout(8.,b,lod):textureLod(office,b,lod);
       if(watch&&abs(b.x-.5)<.327&&abs(b.y-.76)<.174)
         s.rgb=vec3(.08,.32,.71)*(.65+.29*sin(cityTime*2.4+b.x*7.+state*19.+b.y*5.));
       room=mix(room,s.rgb,s.a);
@@ -114,7 +114,11 @@ const architecture=(()=>{
     if(cityPeople>.5&&state>.57){
       vec2 a=(start+slope*1.24-vec2(-hand*.36,-1.69))/1.83+vec2(.5,0.);
       if(all(lessThan(abs(a-.5),vec2(.5)))){
-       vec4 guest=cutout(floor(fract(pick*19.)*8.),a,lod);
+       float view=atan(-ray.x,ray.z)+hand*.82;
+       float index=mod(floor(view*2.54648+.5),16.)+16.*step(.5,fract(pick*19.));
+       vec2 tile=vec2(mod(index,8.),floor(index/8.));
+       vec4 guest=textureLod(upperActors,(tile+clamp(a,.01,.99))/vec2(8.,4.),0.);
+       guest.rgb*=mix(vec3(.68,.76,1.),vec3(1.,.73,.54),fract(pick*73.));
        room=mix(room,guest.rgb,guest.a);
       }
     }

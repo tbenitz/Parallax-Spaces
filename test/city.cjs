@@ -9,12 +9,12 @@ global.fetch=async url=>{
  return new Response(fs.readFileSync(url.split('?')[0]))
 };
 let cb,g;
-global.THREE.WebGLRenderer=class{constructor(){this.debug={};this.info={render:{}}}setSize(){}setPixelRatio(){}setClearColor(){}render(w,c){w.updateMatrixWorld();g=w}};
+global.THREE.WebGLRenderer=class{constructor(){this.debug={};this.info={render:{}}}getRenderTarget(){return null}getClearAlpha(){return 1}getClearColor(){}setRenderTarget(){}clear(){}setSize(){}setPixelRatio(){}setClearColor(){}render(w,c){w.updateMatrixWorld();g=w}};
 global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.innerHeight=800;global.location={search:'',href:'https://test.test/city.html'};global.history={replaceState(){}};global.matchMedia=()=>({matches:false});global.requestAnimationFrame=f=>cb=f;
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
-for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/explore']){
+for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/tours','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -29,6 +29,19 @@ for(const action of ['browse','cycle','run','photo','market','walk']){
  }
 }
 console.log('36000 continuous route samples');
+if(settings.crowdMode!=='full'||settings.lite)throw Error('Concert should default to full detail');
+for(const [name,path] of Object.entries(Tours.paths)){
+ selectMode(name,false);
+ let prev,slow=0;
+ for(let i=0;i<path.length*12;i++){
+   const q=Tours.shot(name,i/12),{x,y,z}=q.pos;
+   if(blocked(x,z,y)||!Number.isFinite(q.yaw+q.tilt+q.roll))throw Error('Invalid camera '+name+' '+i);
+   if(prev&&(prev.pos.distanceTo(q.pos)>.15||Math.cos(prev.yaw-q.yaw)<.99))throw Error('Camera jump '+name);
+   prev=q;if(q.ease>.99)slow++
+ }
+ if(name==='swing'&&(slow<130||path.stops.some(m=>path.sample(m.at).distanceTo(m.target)>7)))throw Error('Window misses');
+ console.log(name,Math.round(path.length),'metres, clear')
+}
 console.log('places' ,places.length,places.filter(Boolean).length);
 let count=0;let time=0;let faults=[];
 // Visit every storefront before allowing any indoor mesh requests.
@@ -52,7 +65,7 @@ for(const p of places.filter(p=>!p.out)){
  windows+=draws.length
 }
 if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');
-console.log(windows,'windows, 2 triangles each. No indoor furniture requested.');
+console.log(windows,'windows, 2 triangles each. No complete room meshes requested.');
 go(12);els.activity.onchange({target:{value:'read'}});go(3);go(12);
 if(settings.act!=='read')throw Error('Activity changed');
 els.statecurtains.onchange({target:{value:'closed'}});els.statetv.onchange({target:{value:'on'}});
@@ -61,6 +74,19 @@ for(const pane of places[12].panes){
  const u=pane.material.uniforms;
  if(u.curtain.value<4||u.tvSlot.value!==0||u.lum.value>.3)throw Error('Independent settings')
 }
+// Load the same skeletal sources as the browser and check the offscreen layer.
+require('../vendor/GLTFLoader.js');
+THREE.ImageBitmapLoader.prototype.load=function(url,ready){ready({width:1,height:1})};
+await Promise.all(['gray','lilac'].map(k=>vm.runInThisContext(fs.readFileSync('room/'+k+'.js','utf8'))));
+go(0);cb(time+=90);
+const cafe=places[0];
+await Models.load('table');await Models.load('laptop');await new Promise(r=>setImmediate(r));
+cb(time+=90);
+const [a,b]=cafe.panes.map(n=>n.material.uniforms);
+if(!a.actorAlpha.value||!a.hasProps.value||!a.actorDepth.value?.isDepthTexture||a.actorDepth.value!==b.actorDepth.value||a.actorMap.value!==b.actorMap.value)throw Error('Missing shared model pass');
+els.models.onchange({target:{checked:false}});cb(time+=90);
+if(a.hasProps.value||!a.actorAlpha.value)throw Error('Actor must be independent of foreground');
+console.log('Shared 3D actor and furniture depth pass verified');
 checkedStack=false;settings.detail='auto';
 cb(time+=90);
 for(let p of places){

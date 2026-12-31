@@ -19,7 +19,7 @@ header a{color:inherit;text-decoration:none}#back{border-radius:8px;background:v
 @media(max-width:700px){#building{grid-template-columns:repeat(2,1fr);width:100vw;gap:23px 12px;padding-block:24px}#building a:last-child{display:none}#back{display:none}.headtools button{font-size:12px}header{gap:5px}.brand{font-size:16px;gap:4px}#shell{display:block}}
 </style></head>
 <body>
-<header><a href="index.html" class="brand"><img src="mark.svg" width="32" height="32" alt="">Parallax Spaces</a><div class="headtools"><button id="pause">Pause</button><button id="change">Shuffle rooms</button><a href="index.html" id="back">Gallery</a></div></header>
+<header><a href="gallery.html" class="brand"><img src="mark.svg" width="32" height="32" alt="">Parallax Spaces</a><div class="headtools"><button id="pause">Pause</button><button id="change">Shuffle rooms</button><a href="gallery.html" id="back">Gallery</a></div></header>
 <div id="shell"><div id="building" aria-label="Select any window to open that space"></div></div>
 <script src="catalog.js"></script><script src="cast.js?v=2"></script><script src="scene.js?v=2"></script>
 <script>
@@ -29,7 +29,7 @@ function arrange(ids){
   building.replaceChildren();slots=[];
   ids.forEach((id,i)=>{
     let a=document.createElement('a'),c=document.createElement('canvas');
-    a.className='window';a.href='index.html?scene='+(id+1);
+    a.className='window';a.href='gallery.html?scene='+(id+1);
     let label=document.createElement('span');label.textContent=SPACES[id].name;
     a.append(c,label);building.append(a);c.width=448;c.height=256;
     slots.push({view:ParallaxSpaces.create(c,id+1,{people:i===1||i===6,lights:i!==2&&i!==3,seed:i*1.3}),element:a})

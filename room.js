@@ -5,7 +5,7 @@
 const get=k=>document.getElementById(k),world=get('world'),host=get('place'),notice=get('notice'),choose=get('choose');
 const failed=reason=>{
   console.error(reason);notice.textContent='';
-  get('fail').innerHTML='The 3D room needs WebGL and the local models.<br><a href="index.html">Open the layered gallery</a>';
+  get('fail').innerHTML='The 3D room needs WebGL and the local models.<br><a href="gallery.html">Open the layered gallery</a>';
 };
 if(!T)return failed('Three.js not loaded');
 let renderer;
@@ -353,7 +353,7 @@ async function change(id){
   const key=++generation;pick=id;choose.value=id;
   const s=SPACES[id];tip('Loading '+s.name+'…',0);
   document.title=s.name+' · 3D rooms';
-  get('exit').href='index.html?scene='+(id+1);
+  get('exit').href='gallery.html?scene='+(id+1);
   if(location.protocol!=='file:')history.replaceState(null,'','?scene='+(id+1));
   try{
     const names=[...new Set([...layouts[id].split(' '),'lamp','plant',id%2?'gray':'lilac'])];

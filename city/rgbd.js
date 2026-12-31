@@ -120,7 +120,7 @@ function furnishing(room){
    fan:[0,18,25,29,43].includes(i)?'on':[12,21,27,40,47].includes(i)?'off':'none',
    tv:[12,15,46].includes(i)?'on':[19,20,43].includes(i)?'off':'none',
    laptop:[0,6,13,28,43].includes(i)?'table':[14,17,18,19,21,38,46].includes(i)?'desk':'none',
-   guests:dark&&i!==14?'empty':i%4===0&&i!==12?'moving':i%5===2&&i!==12?'empty':'photo',
+   guests:dark&&i!==14?'empty':i%4===0&&i!==12?'moving':i%5===2&&i!==12?'empty':'idle',
    curtains:home?(i===14?'closed':i===13?'open':'partial'):'none'
  }
 }
@@ -142,7 +142,10 @@ function composition(id){
  ]
 }
 const photoShader=`
-uniform sampler2D farPhoto,wood,actorMap,effectMap;
+uniform mat4 captureMatrix;
+uniform vec2 clipRange;
+uniform float hasProps;
+uniform sampler2D actorDepth,farPhoto,wood,actorMap,effectMap;
 varying float vz;
 uniform sampler2D lifeMap;
 uniform float person,fanMode,tvSlot,curtain,velvet,now;
@@ -271,19 +274,22 @@ void main(){
  if(ray.x>.00001&&(4.-origin.x)/ray.x<dist){dist=(4.-origin.x)/ray.x;openRay=true;}
  if(ray.z>.00001&&(2.8-origin.z)/ray.z<dist){dist=(2.8-origin.z)/ray.z;openRay=true;}
  expose(hero,0);expose(second,1);expose(plant,2);
- // A rigged actor rendered once from the actual eye, shared across panes.
- if(actorAlpha>0.){
-   vec3 centre=vec3(actor.x,1.1,actor.y),forward=normalize(centre-camera);
-   vec3 right=normalize(cross(forward,vec3(0.,1.,0.))),up=cross(right,forward);
-   float t=dot(centre-origin,forward)/dot(ray,forward);
-   vec3 q=origin+t*ray-centre;
-   vec2 uv=vec2(dot(q,right),dot(q,up))/2.55+.5;
-   if(t>0.&&t<dist&&all(lessThan(abs(uv-.5),vec2(.5)))){
-     vec4 a=textureLod(actorMap,uv,0.);
-     if(a.a>.25){rgb=encode(a.rgb)*actorAlpha;glow=0.;dist=t;openRay=false;glow=0.;}
+ // Reproject the real mesh hit, not the centre of a billboard.
+ if(actorAlpha>0.||hasProps>0.){
+   vec4 clip=captureMatrix*vec4(origin,1.);
+   vec2 st=clip.xy/clip.w*.5+.5;
+   if(clip.w>0.&&all(lessThan(abs(st-.5),vec2(.5)))){
+     float depth=textureLod(actorDepth,st,0.).r;
+     float z=clipRange.x*clipRange.y/mix(clipRange.y,clipRange.x,depth);
+     float t=(z/clip.w-1.)*length(origin-camera);
+     if(depth<1.&&t>0.&&t<dist){
+       vec4 a=textureLod(actorMap,st,0.);
+       rgb=encode(a.rgb/max(.3,a.a));glow=0.;dist=t;openRay=false;
+     }
    }
  }
- expose(seat,3);expose(lightPhoto,4);expose(nearPhoto,5);
+ if(hasProps==0.)expose(seat,3);
+ expose(lightPhoto,4);expose(nearPhoto,5);
  personLayer();rotor();drapes();
  if(openRay)discard;
  float glare=pow(1.-abs(normalize(p-eye).z),3.);
@@ -301,7 +307,7 @@ function windowPane(pane,room){
     shift:v(((room.id*7)%9-4)*.018),reveal:v(6),
     cards:v(rows.map(([k,x,z,y,w,h,a])=>new T.Vector4(x,z,y,a))),
     sizes:v(rows.map(r=>new T.Vector2(r[4],r[5]))),actor:v(new T.Vector4()),
-    actorMap:v(null),effectMap:v(null),actorAlpha:v(0),fxAlpha:v(0),lum:v(1)};
+    actorDepth:v(null),captureMatrix:v(new T.Matrix4()),clipRange:v(new T.Vector2()),hasProps:v(0),actorMap:v(null),effectMap:v(null),actorAlpha:v(0),fxAlpha:v(0),lum:v(1)};
    ['hero','second','plant','seat','lightPhoto','nearPhoto'].forEach((key,i)=>{
      const tex=picture('art/world-building/'+rows[i][0]+'.webp');
      tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;uniforms[key]=v(tex)
@@ -327,9 +333,15 @@ function windowPane(pane,room){
  u.curtain.value=d.home?({open:.42,partial:1.37,closed:4.01}[d.curtains]||0):0;
  u.reveal.value=settings.layers??6;
  u.person.value=mode==='photo'?([1,4,24].includes(id)?6:id===6?4:id===29?3:[0,1,2,5,7,4][id%6]):-1;
+ u.hasProps.value=room.propsVisible&&u.reveal.value>=4?1:0;
+ if(u.hasProps.value){
+   u.cards.value[3].set(-2.17,1.69,0,0);
+ }else u.cards.value[3].set(-1.34,1.5,0,.51);
+ u.actorDepth.value=room.actorTarget?.depthTexture||null;
+ if(room.captureMatrix){u.captureMatrix.value=room.captureMatrix;u.clipRange.value=room.clipRange}
  u.actorMap.value=room.actorTarget?.texture||null;
- u.actorAlpha.value=mode==='moving'&&room.actorVisible&&u.reveal.value>=3?1:0;
- u.actor.value.set(mode==='photo'?.38+(id%3)*.51:room.fig?.n.position.x||0,0,0,0);
+ u.actorAlpha.value=room.actorVisible&&u.reveal.value>=3?1:0;
+ u.actor.value.set(mode==='photo'||mode==='idle'?.38+(id%3)*.51:room.fig?.n.position.x||0,0,0,0);
  u.effectMap.value=room.fx?.tex||null;u.fxAlpha.value=room.fx?.n.visible&&d.power==='on'?1:0
 }
 const axis=new V(),v=new V(),qc=new THREE.Quaternion(),rot=new THREE.Matrix4(),up=new V(0,1,0),m=new THREE.Matrix4();
