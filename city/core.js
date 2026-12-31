@@ -101,7 +101,7 @@ const skyDome=new T.Mesh(new T.SphereGeometry(410,32,20),new T.ShaderMaterial({
  c=mix(vec3(1.,.58,.36),vec3(.05,.115,.32),sqrt(t))*.58+c*vec3(.73,.67,.84);
  gl_FragColor=vec4(c,1.);}`}));
 skyDome.renderOrder=12;world.add(skyDome);
-const places=[],cityBlocks=[],walls=[],settings={people:true,lights:true,playing:true,detail:'auto',act:'mix',speed:1};
+const places=[],cityBlocks=[],walls=[],settings={people:true,lights:true,playing:true,detail:'quad',parallax:1,act:'mix',speed:1};
 let focusId=0,clock2=0,tick=0,dirty=true;
 function redraw(){dirty=true}
 const transformPoint=(o,x,y,z)=>new V3(o.x+Math.cos(o.a)*x+Math.sin(o.a)*z,y,o.z-Math.sin(o.a)*x+Math.cos(o.a)*z);

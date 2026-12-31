@@ -22,15 +22,21 @@ Click the location name for a searchable picker. The map opens with **M**. Amber
 
 On touchscreens select Walk or Fly, steer with the left thumb and drag to turn. Open **Scene controls** to change the activity, adjust resolution, view performance or compare rendering modes. The lights switch affects the featured sites. The skyline keeps its own lighting.
 
-## Two triangles per window
+## Photo stack
 
-[Open the shader-only storefronts](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) or select **Scene controls → Rendering → 2 triangles per window**. In this mode the front and side apertures each use a single quad. A ray starts at the glass, intersects a shared room box, and samples the corresponding wall, floor or ceiling. Nearby furniture uses the depth captures described below. The shader compares the distance of the live actor against that hit, composites wall effects and adds the glass reflection. If the ray exits the adjacent opening unobstructed, the street beyond is visible.
+[Open the café](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) or select **Scene controls → Rendering → Photo stack**. This is the city default. Pause with Space and drag to orbit. Set **Photo depth** to zero and the photos move together. Set it back to one to see the cat, hanging light, café table and background shift independently.
 
-The 50 corner rooms have 100 apertures, totaling 200 interior triangles before culling. The building frames, signs, towers, streets, vehicles and outdoor lots add their own geometry. Outdoor lots keep adaptive detail. The performance display shows total triangles submitted in the current frame. Pixel shading, texture bandwidth and animation still cost time. The geometry reduction does not predict frame rate. The sky, outer walls and other parts of the scene may dominate the counts. Adaptive remains the default for detailed close-ups.
+Each opening is one quad. The fragment shader steps along the viewing ray through six registered transparent exposures and one opaque background. Each exposure uses its own depth and crop. A sample with alpha greater than 0.2 wins and stops the loop. The live person is sampled between foreground and distant furniture. There is no room intersection test, indoor model fetch or furniture capture lookup in this path.
 
-## How the captures work
+The 22 photographic cutouts in `art/slices.webp` share a GPU texture array. The placement table in `city/rgbd.js` composes them differently for each site. The two storefronts on a corner are independently composed photographs, so they do not provide a continuous volumetric reconstruction. Extreme angles can reveal mirrored bleed at the edge of a background. The opaque image contains some fixed details. Outdoor lots retain adaptive rendering. Upper floors sample a simplified foreground and background.
 
-The 35-block district has 50 named corner interiors and 20 outdoor lots. Each is built from the same [layout](city/sets.js) in the offline baker and close-up renderer. Two panes look into one indoor coordinate system. The street-level showcases use baked color and depth for the static objects, with separate walls, actors, shadows and effects. Each of the 50 rooms has two different walls. A matched pair of textures wraps around the back corner inside the glass. Near the camera, both panels switch to full-size textures together. The upper floors and distant stores sample the same pair from a compact atlas. The upper-floor shader intersects the viewing ray with a box to choose the appropriate wall, ceiling or floor.
+There are 100 openings across the 50 corner locations, totaling 200 interior triangles before culling. Frames, streets, vehicles, towers and outdoor locations contribute to the whole-scene triangle count shown on the performance display.
+
+## Other rendering options
+
+
+
+The 35-block district has 50 named corner interiors and 20 outdoor lots. Each is built from the same [layout](city/sets.js) in the offline baker and close-up renderer. Two panes look into one indoor coordinate system. The street-level showcases use baked color and depth for the static objects, with separate walls, actors, shadows and effects. Each of the 50 rooms has two different walls. A matched pair of textures wraps around the back corner inside the glass. Near the camera, both panels switch to full-size textures together. The upper floors and distant stores sample the same pair from a compact atlas. 
 
 * Each indoor sheet has two 5 × 5 grids. Every tile is 336 × 168 pixels. The first half looks through the front aperture. The second looks through the right aperture. The virtual cameras use off-axis projections so the edges of a tile correspond to the edges of the opening.
 * An outdoor sheet holds 72 views, each 336 × 240 pixels. Three rings each cover 360° with a camera every 15°. The elevation angles are roughly 5°, 32° and 59°. The shader selects a nearby capture and searches along the current view ray. Where the primary image has a gap it tries a neighboring view at close range.

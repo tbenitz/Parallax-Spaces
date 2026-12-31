@@ -35,3 +35,4 @@ The V2 model bundles contain quantized derivatives of CC0 models, with resized d
 - Additional CC0 [Game Assets](https://github.com/tbenitz/Game-Assets/blob/main/catalog.json) by Mint include the [gallery sculpture](https://mint.gg/free-3d-models/art-gallery-interior), [bed](https://mint.gg/free-3d-models/double-bed-with-headboard), [bookcase](https://mint.gg/free-3d-models/wooden-bookshelf), [kitchen cabinet](https://mint.gg/free-3d-models/kitchen-cabinet) and [mechanical objects](https://github.com/mintdotgg/mint-simulator-objects) including the tool cabinet, office chair, laptop, shipping box, washer and refrigerator.
 
 The 50 matching side-wall textures are original generated artwork. Both 3D viewers use them, with an additional low-resolution atlas for the city skyline.
+The photo stack uses an original generated sheet of 16 isolated cutouts plus six plants and light fixtures from the original gallery artwork.

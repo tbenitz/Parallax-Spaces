@@ -2,7 +2,7 @@
 
 **[Explore Parallax City V2](https://tbenitz.github.io/Parallax-Spaces/city.html)** · [Controls, rendering and baking guide](CITY.md)
 
-[Try two triangles per window](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) to see the storefronts without indoor furniture meshes. Drag around the corner to see the same occupant and furniture through both openings.
+[Photo stack](https://tbenitz.github.io/Parallax-Spaces/city.html?quality=quad&scene=1) is the default. Drag to orbit and compare the cat and lamp against the distant shelves. In Scene controls set Photo depth to zero to flatten the layers, or choose Adaptive 3D to compare the previous renderer.
 
 Walk or fly around 35 blocks. Click the map or search for any of the 70 featured locations. Try the rendering options in Scene controls to compare baked depth views with the close-up meshes.
 

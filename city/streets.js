@@ -49,7 +49,7 @@ const architecture=(()=>{
  const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
  const glassTower=new T.ShaderMaterial({
-  uniforms:{tiles:{value:picture('art/interiors.webp')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
+  uniforms:{cards:{value:Fields.slices},tiles:{value:picture('art/interiors.webp')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
   vertexShader:`attribute vec3 grid;varying vec2 local;varying vec3 params,ray,wp;
    void main(){
    mat4 mat=modelMatrix*instanceMatrix;
@@ -57,7 +57,7 @@ const architecture=(()=>{
    local=uv*grid.xy;params=grid;wp=world.xyz;vec3 d=world.xyz-cameraPosition;
    ray=vec3(dot(d,normalize(mat[0].xyz)),d.y,-dot(d,normalize(mat[2].xyz)));
    gl_Position=projectionMatrix*viewMatrix*world;}`,
-  fragmentShader:`uniform sampler2D tiles,masonry;uniform float cityTime;varying vec2 local;varying vec3 params,ray,wp;
+  fragmentShader:`uniform highp sampler2DArray cards;uniform sampler2D tiles,masonry;uniform float cityTime;varying vec2 local;varying vec3 params,ray,wp;
   float hash(vec2 a){return fract(sin(dot(a,vec2(37.589,83.13)))*9173.14);}
   void main(){
    vec2 cell=floor(local);vec2 f=fract(local)-.5;float seed=floor(params.z*100.+.5)*.01;
@@ -75,32 +75,27 @@ const architecture=(()=>{
    if(edge<1.058)c*=.29;
    if(edge<1.){
     vec2 u=q*.5+.5;
-    vec2 slope=clamp(ray.xy/max(ray.z,.1),-9.,9.)*vec2(.55,.76);
-    vec2 side=(step(vec2(0.),slope)-u)/(slope+vec2(.00001));
-    float t=min(1.,min(side.x,side.y));
-    vec2 hit=clamp(u+slope*t,.005,.995);
-    // Same apartment number on the back and the perpendicular return.
+    vec2 slope=ray.xy/max(ray.z,.001);
+    float k=floor(50.*hash(cell+seed*3.76));
     // Favor homes, studios and offices above the shopping district.
     float k=floor(50.*hash(cell+seed*3.76));
     if(cell.y>0.&&v<.89){
       float pick=hash(cell+seed*5.3);
       k=pick<.76?12.+floor(pick*14.):(pick<.86?46.:(pick<.94?43.:41.));
     }
-    bool onSide=t<1.&&side.x<side.y;
-    bool horizontal=t<1.&&!onSide;
-    if(onSide){
-      hit.x=slope.x<0.?t:1.-t;
-      k+=50.;
-    }
-    vec2 uv=(vec2(mod(k,10.),9.-floor(k/10.))+(vec2(4.)+vec2(224.,160.)*hit)/vec2(232.,168.))*.1;
+    // Distant apertures use a reduced photo stack on the facade.
+    // Sample an alpha cutout first, then the opaque exposure behind it.
+    vec2 bg=1.-abs(mod(.5+(u-.5+.15*slope)*.76,2.)-1.);
+    vec2 uv=(vec2(mod(k,10.),9.-floor(k/10.))+(vec2(4.)+vec2(224.,160.)*bg)/vec2(232.,168.))*.1;
     vec3 room=pow(max(textureLod(tiles,uv,clamp(log2(dist*.021),0.,2.8)).rgb,vec3(0.)),vec3(.4545));
-    if(horizontal){
-      vec3 wood=mix(vec3(.28,.17,.12),vec3(.48,.32,.21),tex.r);
-      room=(slope.y<0.?wood:vec3(.36,.30,.26))*(.8+.2*t);
-    }else{
-      room*=onSide?.81:1.;
-      room*=.75+.25*smoothstep(0.,.13,min(min(hit.x,1.-hit.x),hit.y));
+    if(dist<105.&&v>.403){
+      vec2 at=(u+.035*slope-vec2(.24+.52*fract(k*.391),.22))/.48+.5;
+      if(all(lessThan(abs(at-.5),vec2(.5)))){
+       vec4 card=textureLod(cards,vec3(at.x,1.-at.y,mod(k,3.)<1.?16.:mod(k,3.)<2.?6.:12.),clamp(log2(dist*.2),0.,6.));
+       if(card.a>.2)room=card.rgb*.87;
+      }
     }
+    room*=.73+.27*smoothstep(0.,.15,min(min(u.x,1.-u.x),u.y));
     if(v<.27&&v>.12&&q.y>1.-4.*v)room=vec3(.59,.49,.4)*(.82+.12*sin(f.y*138.));
     float bright=step(.403,v);
     if(v>.955)room+=vec3(.06,.12,.16)*(.67+.33*sin(cityTime*3.+seed));

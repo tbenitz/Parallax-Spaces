@@ -35,7 +35,8 @@ function panelInfo(){
  $('activity').replaceChildren(new Option('Scene mix','mix'),new Option('Empty','still'));
  for(let k of [...p.s.actions,...p.s.effects])$('activity').append(new Option((p.out?OUTDOOR:INDOOR)[k],k));
  $('activity').value=settings.act;
- $('summary').textContent=settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Two triangles per opening, four per corner room. Both views share the same furniture, lights and person. The performance display counts the entire city frame.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
+ $('depthControl').style.display=settings.detail==='quad'&&!p.out?'':'none';
+ $('summary').textContent=settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Drag to orbit. Set Photo depth to zero to flatten the layers, then turn it up to separate them. Each window uses two triangles.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
  document.title=p.s.name+' · Parallax City';
  const url=new URL(location.href);url.searchParams.set('scene',id+1);history.replaceState(null,'',url)
 }
@@ -53,7 +54,7 @@ function selectMode(m,notify=true){
   p.y=1.79;tilt=clamp(tilt,-.21,.21)
  }
  if(m==='orbit'){
-  let p=places[focusId];az=p.out?.24:.515;radius=p.out?14.85:11.6;lift=p.out?.157:.035;auto=true;stopped=0
+  let p=places[focusId];az=.24;radius=p.out?14.85:11.6;lift=p.out?.157:.035;auto=true;stopped=0
  }
  for(let k of modes)$(k).setAttribute('aria-pressed',m===k);
  $('hud').classList.toggle('roam',m!=='orbit');
@@ -95,7 +96,7 @@ function updateCamera(dt){
   if(auto&&settings.playing&&!drag){
    stopped+=dt;
    if(p.out)az+=dt*.129;
-   else az=.798+.788*sin(stopped*.21-.367)
+   else az=.72+.90*sin(stopped*.21-.563)
   }
   const a=p.a+az,wide=clamp(1.32/cam.aspect,1,1.36),dist=radius*wide;
   anchor.set(p.x,p.out?2.46:2.26,p.z);
@@ -148,6 +149,7 @@ $('peopleCity').onclick=()=>$('peopleCity').setAttribute('aria-pressed',settings
 $('pauseCity').onclick=()=>{settings.playing=!settings.playing;togglePause()};
 $('fullCity').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{tip('Fullscreen unavailable')}};
 $('activity').onchange=e=>{settings.act=e.target.value;if(!settings.people&&places[focusId].s.actions.includes(settings.act))$('peopleCity').click()};
+$('photoDepth').oninput=e=>{settings.parallax=Number(e.target.value);redraw()};
 $('quality').onchange=e=>{
  settings.detail=e.target.value;
  const url=new URL(location.href);url.searchParams.set('quality',settings.detail);
@@ -254,7 +256,7 @@ function render(ms){
 resize();
 go(clamp((+params.get('scene')|0)-1,0,69));
 if(modes.includes(params.get('mode')))selectMode(params.get('mode'),true);
-if(['quad','field','mesh','depth'].includes(params.get('quality'))){$('quality').value=settings.detail=params.get('quality');panelInfo()}
+if(['auto','quad','field','mesh','depth'].includes(params.get('quality'))){$('quality').value=settings.detail=params.get('quality');panelInfo()}
 if(params.get('paused')==='1'){settings.playing=false;togglePause()}
 tip('Drag to look around · WASD to explore · M for map',5200);requestAnimationFrame(render)
 })();

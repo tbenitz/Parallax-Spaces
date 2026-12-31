@@ -3,7 +3,11 @@ Image.prototype.close=()=>{};
 global.window=global;global.self=global;global.Image=Image;global.Path2D=Path2D;
 global.THREE=require('../vendor/three.min.js');process.chdir(require('path').join(__dirname,'..'));
 global.createImageBitmap=async blob=>loadImage(Buffer.from(await blob.arrayBuffer()));
-global.fetch=async url=>new Response(fs.readFileSync(url.split('?')[0]));
+let checkedStack=true;
+global.fetch=async url=>{
+ if(checkedStack&&/^city\/views\/\d+\./.test(url)&&parseInt(url.split('/').pop())<50)throw Error('Unexpected depth atlas');
+ return new Response(fs.readFileSync(url.split('?')[0]))
+};
 let cb,g;
 global.THREE.WebGLRenderer=class{constructor(){this.debug={};this.info={render:{}}}setSize(){}setPixelRatio(){}setClearColor(){}render(w,c){w.updateMatrixWorld();g=w}};
 global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.innerHeight=800;global.location={search:'',href:'https://test.test/city.html'};global.history={replaceState(){}};global.matchMedia=()=>({matches:false});global.requestAnimationFrame=f=>cb=f;
@@ -27,11 +31,18 @@ for(const p of places.filter(p=>!p.out)){
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
  if(!draws.every(n=>n.material.uniforms.actorMap.value===p.fig.tex&&n.material.uniforms.effectMap.value===p.fx.tex))throw Error('Unshared layers');
+ if(p.rear||p.side||p.shadows||p.fig.n.isMesh||p.fx.n.isMesh)throw Error('Room fixtures in stack');
+ for(const [i,n] of draws.entries()){
+   const m=n.material,u=m.uniforms;
+   if(!u.slices.value.isDataArrayTexture||u.slices.value.image.depth!==22||u.layers.value.length!==6||u.photo.value.name!=='art/'+(i?'side/':'')+p.id+'.webp')throw Error('Missing stack layer '+p.id);
+   if(/resolveView|groundMap|backMap|sideMap|edge-ro/.test(m.fragmentShader))throw Error('Box or capture code in stack');
+ }
  windows+=draws.length
 }
 if(places.some(p=>!p.out&&p.loading))throw Error('Indoor geometry requested');
 console.log(windows,'windows, 2 triangles each. No indoor furniture requested.');
-settings.detail='auto';
+checkedStack=false;settings.detail='auto';
+cb(time+=90);
 for(let p of places){
  go(p.id);
  if(!p.out&&(!p.side||!p.rear||Math.abs(p.side.rotation.y-Math.PI/2)>.001))throw Error('wall pair '+p.id);

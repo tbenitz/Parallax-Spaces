@@ -34,7 +34,8 @@
 </dialog>
 <dialog id="toolsDialog"><div class="head"><h2>Scene controls</h2><button data-i="close" aria-label="Close"></button></div>
  <label>Activity<select id="activity"></select></label>
- <label>Rendering<select id="quality"><option value="auto">Adaptive</option><option value="quad">2 triangles per window</option><option value="field">Baked views</option><option value="mesh">Close-up models</option><option value="depth">Show depth</option></select></label>
+ <label>Rendering<select id="quality"><option value="quad">Photo stack</option><option value="auto">Adaptive 3D</option><option value="field">Baked views</option><option value="mesh">Close-up models</option><option value="depth">Show depth</option></select></label>
+ <label id="depthControl">Photo depth<input id="photoDepth" aria-label="Photo depth" type="range" min="0" max="1.4" step=".05" value="1"></label>
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
  <label>Resolution<select id="resolution"><option value="0">Automatic</option><option value=".55">Economy</option><option value="1">High</option></select></label>
  <label><span>Performance display</span><input type="checkbox" id="stats"></label>
@@ -49,6 +50,6 @@
 <output id="perf" hidden></output>
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
 <script src="vendor/three.min.js"></script><script src="catalog.js"></script><script src="cast.js?v=5"></script><script src="scene.js?v=5"></script>
-<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=5"></script><script src="city/rgbd.js?v=8"></script>
-<script src="city/streets.js?v=5"></script><script src="city/life.js?v=6"></script><script src="city/motion.js?v=5"></script><script src="city/explore.js?v=6"></script>
+<script src="panels.js"></script><script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=9"></script><script src="city/rgbd.js?v=9"></script>
+<script src="city/streets.js?v=9"></script><script src="city/life.js?v=9"></script><script src="city/motion.js?v=5"></script><script src="city/explore.js?v=9"></script>
 </body></html>
