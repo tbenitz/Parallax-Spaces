@@ -14,7 +14,7 @@ global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.in
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
-for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/performers','city/life','city/motion','city/explore']){
+for(let k of ['catalog','cast','scene','panels','city/sizes','city/sets','city/core','city/rgbd','city/streets','city/crowd','city/performers','city/life','city/motion','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -30,12 +30,12 @@ for(const p of places.filter(p=>!p.out)){
  const draws=[];
  p.g.traverseVisible(n=>{if(n.isMesh)draws.push(n)});
  if(draws.length!==2||draws.some(n=>n.geometry.index.count!==6||!n.material.defines.WINDOW_QUAD))throw Error('Extra window geometry '+p.id);
- await p.stack.ready;cb(time+=90);if(!draws.every(n=>n.material.uniforms.effectMap.value===p.fx.tex))throw Error('Unshared layers');
+ cb(time+=90);if(!draws.every(n=>n.material.uniforms.effectMap.value===p.fx.tex))throw Error('Unshared layers');
  if(p.rear||p.side||p.shadows||p.fig.n.isMesh||p.fx.n.isMesh)throw Error('Room fixtures in stack');
  for(const [i,n] of draws.entries()){
    const m=n.material,u=m.uniforms;
-   if(u.slices.value!==p.stack.slices||!u.directory.value.isData3DTexture||u.photo.value.name!=='art/'+p.id+'.webp'||u.returnPhoto.value.name!=='art/side/'+p.id+'.webp')throw Error('Missing stack layer '+p.id);
-   if(/resolveView|groundMap|backMap|sideMap|edge-ro/.test(m.fragmentShader))throw Error('Box or capture code in stack');
+   if(u.cards.value.length!==6||u.hero.value.name!=='art/photos/'+p.id+'.webp'||u.farPhoto.value!==draws[0].material.uniforms.farPhoto.value||u.hero.value!==draws[0].material.uniforms.hero.value)throw Error('Missing stack layer '+p.id);
+   if(/resolveView|returnPhoto|sideCrop|groundMap|backMap|sideMap|edge-ro/.test(m.fragmentShader))throw Error('Box or capture code in stack');
  }
  windows+=draws.length
 }

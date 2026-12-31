@@ -48,16 +48,21 @@ const architecture=(()=>{
  });
  const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
+ const shared={};
+ for(const [key,file] of Object.entries({p0:'far0',p1:'far1',p2:'far2',p3:'far3',library:46,media:12,kitchen:13,desk:14,office:21,lamp:53,tree:59,chair:63,pendant:56})){
+   const t=picture('art/photos/'+file+'.webp');
+   t.wrapS=t.wrapT=T.ClampToEdgeWrapping;shared[key]={value:t}
+ }
  const glassTower=new T.ShaderMaterial({
-  uniforms:{cards:{value:Fields.slices},tiles:{value:picture('art/interiors.webp')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
-  vertexShader:`attribute vec3 grid;varying vec2 local;varying vec3 params,ray,wp;
+  uniforms:{...shared,boards:{value:picture('city/wood.jpg')},masonry:{value:picture('city/brick_pavement.jpg',false)},cityTime:{value:0}},
+  vertexShader:`attribute vec3 grid;varying vec2 local,metres;varying vec3 params,ray,wp;
    void main(){
    mat4 mat=modelMatrix*instanceMatrix;
    vec4 world=mat*vec4(position,1.);
-   local=uv*grid.xy;params=grid;wp=world.xyz;vec3 d=world.xyz-cameraPosition;
+   metres=vec2(length(mat[0].xyz),length(mat[1].xyz))/grid.xy;local=uv*grid.xy;params=grid;wp=world.xyz;vec3 d=world.xyz-cameraPosition;
    ray=vec3(dot(d,normalize(mat[0].xyz)),d.y,-dot(d,normalize(mat[2].xyz)));
    gl_Position=projectionMatrix*viewMatrix*world;}`,
-  fragmentShader:`uniform highp sampler2DArray cards;uniform sampler2D tiles,masonry;uniform float cityTime;varying vec2 local;varying vec3 params,ray,wp;
+  fragmentShader:`uniform sampler2D p0,p1,p2,p3,library,media,kitchen,desk,office,lamp,tree,chair,pendant,boards,masonry;uniform float cityTime;varying vec2 local,metres;varying vec3 params,ray,wp;
   float hash(vec2 a){return fract(sin(dot(a,vec2(37.589,83.13)))*9173.14);}
   void main(){
    vec2 cell=floor(local);vec2 f=fract(local)-.5;float seed=floor(params.z*100.+.5)*.01;
@@ -74,27 +79,45 @@ const architecture=(()=>{
    if(edge<1.115)c*=1.44;
    if(edge<1.058)c*=.29;
    if(edge<1.){
-    vec2 u=q*.5+.5;
+    // Crop a metre-scaled stack through each aperture. The facade grid
+    // changes only the mask, never the aspect of an exposure.
+    vec2 start=f*metres;
     vec2 slope=ray.xy/max(ray.z,.001);
-    float k=floor(50.*hash(cell+seed*3.76));
-    // Favor homes, studios and offices above the shopping district.
-    if(cell.y>0.&&v<.89){
-      float pick=hash(cell+seed*5.3);
-      k=pick<.76?12.+floor(pick*14.):(pick<.86?46.:(pick<.94?43.:41.));
+    float pick=hash(cell+seed*5.3);
+    float styleId=floor(4.*hash(cell+seed*2.3));
+    float lod=clamp(log2(max(dist*.074,.2)),0.,6.);
+    vec2 farPoint=start+slope*2.45;
+    vec2 uv=vec2(.5+(pick-.5)*.45+atan(farPoint.x*.22)*.37,.50+farPoint.y/4.);
+    uv.x=1.-abs(mod(uv.x,2.)-1.);
+    uv.y=clamp(uv.y,.005,.995);
+    vec3 room=styleId<1.?textureLod(p0,uv,lod).rgb:styleId<2.?textureLod(p1,uv,lod).rgb:styleId<3.?textureLod(p2,uv,lod).rgb:textureLod(p3,uv,lod).rgb;
+    room*=.72;
+    if(farPoint.y< -1.7||farPoint.y>2.){
+      float at=((slope.y>0.?2.:-1.7)-start.y)/slope.y;
+      room=textureLod(boards,vec2(start.x+slope.x*at,at)*.31,lod).rgb*(slope.y>0.?.26:.74);
     }
-    // Distant apertures use a reduced photo stack on the facade.
-    // Sample an alpha cutout first, then the opaque exposure behind it.
-    vec2 bg=1.-abs(mod(.5+(u-.5+.15*slope)*.76,2.)-1.);
-    vec2 uv=(vec2(mod(k,10.),9.-floor(k/10.))+(vec2(4.)+vec2(224.,160.)*bg)/vec2(232.,168.))*.1;
-    vec3 room=pow(max(textureLod(tiles,uv,clamp(log2(dist*.021),0.,2.8)).rgb,vec3(0.)),vec3(.4545));
-    if(dist<105.&&v>.403){
-      vec2 at=(u+.035*slope-vec2(.24+.52*fract(k*.391),.22))/.48+.5;
-      if(all(lessThan(abs(at-.5),vec2(.5)))){
-       vec4 card=textureLod(cards,vec3(at.x,1.-at.y,mod(k,3.)<1.?16.:mod(k,3.)<2.?6.:12.),clamp(log2(dist*.2),0.,6.));
-       if(card.a>.2)room=card.rgb*.87;
-      }
+    vec2 q1=start+slope*1.79;
+    vec2 b=(q1-vec2((pick-.5)*2.18,-1.7))/2.55+vec2(.5,0.);
+    if(all(lessThan(abs(b-.5),vec2(.5)))){
+      vec4 s=pick<.2?textureLod(library,b,lod):pick<.4?textureLod(media,b,lod):pick<.6?textureLod(kitchen,b,lod):pick<.8?textureLod(desk,b,lod):textureLod(office,b,lod);
+      room=mix(room,s.rgb,s.a);
     }
-    room*=.73+.27*smoothstep(0.,.15,min(min(u.x,1.-u.x),u.y));
+    float hand=fract(pick*37.)<.5?-1.:1.;
+    vec2 c1=(start+slope*.94-vec2(hand*.83,-1.68))/1.91+vec2(.5,0.);
+    if(all(lessThan(abs(c1-.5),vec2(.5)))){
+      vec4 s=v<.59?textureLod(lamp,c1,lod):textureLod(tree,c1,lod);
+      room=mix(room,s.rgb,s.a);
+    }
+    vec2 c2=(start+slope*.47-vec2(-hand*.74,-1.61))/1.33+vec2(.5,0.);
+    if(all(lessThan(abs(c2-.5),vec2(.5)))){
+      vec4 s=textureLod(chair,c2,lod);room=mix(room,s.rgb,s.a);
+    }
+    vec2 c3=(start+slope*.66-vec2(.14,1.02))/.97+vec2(.5,0.);
+    if(v>.56&&all(lessThan(abs(c3-.5),vec2(.5)))){
+      vec4 s=textureLod(pendant,c3,lod);room=mix(room,s.rgb,s.a);
+    }
+    room=pow(max(room,vec3(0.)),vec3(.4545));
+    room*=.78+.22*smoothstep(0.,.15,1.-edge);
     if(v<.27&&v>.12&&q.y>1.-4.*v)room=vec3(.59,.49,.4)*(.82+.12*sin(f.y*138.));
     float bright=step(.403,v);
     if(v>.955)room+=vec3(.06,.12,.16)*(.67+.33*sin(cityTime*3.+seed));

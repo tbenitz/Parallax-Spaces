@@ -106,61 +106,91 @@ function make(kind){
  if(kind===1)pane.rotation.y=Math.PI/2;
  return pane
 }
-// A single sparse stack is shared by both apertures. Each 8³ block
-// contains eight transparent 8x8 images. No furniture mesh is loaded.
+// Measured positions, never normalized to a changing camera distance.
+// Both apertures use the same arrangement and the same textures.
+const themes=[0,2,3,0,0,1,2,3,2,0,1,2,1,3,2,0,3,1,3,1,1,3,2,0,2,0,1,3,0,2,3,1,2,2,3,1,0,2,1,1,0,1,2,1,2,1,2,3,2,3];
+const companions=[50,51,10,51,13,45,46,2,53,28,32,33,14,50,63,12,47,16,62,19,53,62,44,28,50,29,51,49,61,44,47,10,10,11,47,49,28,45,54,55,59,53,46,52,29,5,14,30,38,27];
+function composition(id){
+ const cat=[0,6,12,14,42,46].includes(id);
+ // image number, centre x/z, bottom, width, height, yaw
+ return [
+  [id, .85+(id%3-1)*.35,-2.15,0,3.35,[8,11,28,32,36,39,40].includes(id)?2.05:2.67,.23],
+  [companions[id],-3.12,-.48,0,2.55,2.24,1.18],
+  [[52,59,53,52,59][id%5],-1.86,-1.93,0,1.7,1.87,.73],
+  [cat?61:[60,54,63,51,61,62][id%6],-1.34,1.5,0,1.42,1.15,.51],
+  [id%3?57:56,1.07+(id%4)*.26,1.08,2.78,1.04,1.24,.69],
+  [cat?58:id%3===0?52:59,2.81,2.04,.015,cat?.81:1.25,cat?.91:1.59,.79]
+ ]
+}
 const photoShader=`
-precision highp sampler3D;
-uniform sampler3D directory;
-uniform sampler2D slices,photo,returnPhoto,wood,actorMap,effectMap;
-uniform vec4 crop,sideCrop,actor;
-uniform vec3 feet[4];
-uniform float side,lum,floorLine,fxAlpha,actorAlpha,loaded;
+uniform sampler2D farPhoto,wood,actorMap,effectMap;
+uniform sampler2D hero,second,plant,seat,lightPhoto,nearPhoto;
+uniform vec4 cards[6];
+uniform vec2 sizes[6];
+uniform vec4 actor;
+uniform float side,lum,fxAlpha,actorAlpha,reveal,shift;
 varying vec3 p,eye;
 varying float vz;
 vec3 encode(vec3 c){return max(1.055*pow(c,vec3(1./2.4))-.055,vec3(0.));}
-int word(vec2 v){return int(dot(floor(v*255.+.5),vec2(1.,256.)));}
-vec3 unpack565(int t){return vec3(t>>11,(t>>5)&63,t&31)/vec3(31.,63.,31.);}
 vec3 room(vec3 a){return side>.5?vec3(4.+a.z,a.y+2.,-a.x):a+vec3(0.,2.,2.8);}
+vec3 origin=vec3(0.),ray=vec3(0.),rgb;
+float dist=0.;
+bool openRay;
+// Nearest nontransparent texel wins, irrespective of which opening the ray enters.
+void expose(sampler2D tex,int i){
+ if(float(i)>=reveal)return;
+ vec4 c=cards[i];vec2 size=sizes[i];
+ vec2 normal=vec2(sin(c.w),cos(c.w));
+ float denom=dot(ray.xz,normal);
+ if(abs(denom)<.0001)return;
+ float t=dot(c.xy-origin.xz,normal)/denom;
+ if(t<=0.||t>=dist)return;
+ vec3 q=origin+ray*t;
+ vec2 uv=vec2(dot(q.xz-c.xy,vec2(normal.y,-normal.x)),q.y-c.z)/size+vec2(.5,0.);
+ if(any(greaterThan(abs(uv-.5),vec2(.5))))return;
+ vec4 sampleRGBA=textureLod(tex,uv,clamp(log2(max(.01,(-vz+t)*.25/size.x)),0.,4.));
+ if(sampleRGBA.a<.38)return;
+ dist=t;openRay=false;
+ float shade=.80+.20*smoothstep(0.,.21,uv.y);
+ rgb=encode(sampleRGBA.rgb)*shade*vec3(1.,.946,.88);
+}
 void main(){
- vec3 origin=room(p),camera=room(eye),ray=normalize(origin-camera);
- vec3 inv=1./mix(ray,vec3(.000001),lessThan(abs(ray),vec3(.000001)));
- // The final exposures are registered in metres. At the other opening
- // leave the fragment transparent so the street is visible through glass.
- float dist=1000.;vec3 rgb=vec3(0.);bool openRay=true;
- if(ray.z<0.){
-   dist=(-2.8-origin.z)*inv.z;
-   vec2 uv=(origin+ray*dist).xy/vec2(8.,4.)+vec2(.5,0.);
-   uv.y=1.-(1.-uv.y)*floorLine;
-   rgb=encode(textureLod(photo,crop.xy+clamp(uv,.002,.998)*crop.zw,0.).rgb);
-   if(fxAlpha>0.){vec4 fx=textureLod(effectMap,uv,0.);rgb=mix(rgb,encode(fx.rgb),fx.a*fxAlpha);}
-   openRay=false;
+ origin=room(p);vec3 camera=room(eye);ray=normalize(origin-camera);
+ // One continuous, fixed-radius far exposure. No wall pair, view-dependent
+ // crop, distance atlas swap or fitted rectangular room.
+ float k=dot(origin.xz,ray.xz),r=max(.000001,dot(ray.xz,ray.xz));
+ dist=(sqrt(k*k+r*(27.04-dot(origin.xz,origin.xz)))-k)/r;
+ vec3 farPoint=origin+ray*dist;
+ float u=atan(farPoint.x,-farPoint.z)/3.8+.70+shift;
+ float v=farPoint.y/4.;
+ vec2 uv=vec2(1.-abs(mod(u,2.)-1.),clamp(v,.004,.996));
+ rgb=encode(textureLod(farPhoto,uv,clamp(log2(max(.1,-vz*.10)),0.,4.)).rgb)*.76;
+ if(fxAlpha>0.&&reveal>=2.){
+   vec4 fx=textureLod(effectMap,uv,0.);rgb=mix(rgb,encode(fx.rgb),fx.a*fxAlpha);
  }
- float dx=(-4.-origin.x)*inv.x;
- if(ray.x<0.&&dx<dist){
-   dist=dx;
-   vec3 q=origin+ray*dist;
-   vec2 uv=vec2(.5-q.z/5.6,q.y*.25);
-   rgb=.91*encode(textureLod(returnPhoto,sideCrop.xy+clamp(uv,.002,.998)*sideCrop.zw,0.).rgb);
-   openRay=false;
- }
- float dy=((ray.y>0.?4.:0.)-origin.y)*inv.y;
- bool floorHit=false;
- if(dy>0.&&dy<dist){
-   dist=dy;openRay=false;
-   vec3 q=origin+ray*dist;
-   floorHit=ray.y<0.;
-   rgb=encode(textureLod(wood,q.xz*.28,clamp(log2(dist*.34),0.,5.)).rgb);
-   rgb*=floorHit?vec3(.89,.76,.66):vec3(.41,.34,.30);
-   if(floorHit){
-     for(int i=0;i<4;i++){
-       vec2 d=(q.xz-feet[i].xy)/feet[i].z;
-       rgb*=1.-.65*exp(-dot(d,d)*2.);
+ openRay=false;
+ if(abs(ray.y)>.00001){
+   float t=((ray.y>0.?4.:0.)-origin.y)/ray.y;
+   if(t>0.&&t<dist){
+     dist=t;vec2 q=origin.xz+ray.xz*t;
+     rgb=encode(textureLod(wood,q*.28,clamp(log2(t*.38),0.,5.)).rgb);
+     rgb*=ray.y<0.?vec3(.97,.82,.71):vec3(.37,.32,.28);
+     if(ray.y<0.){
+       for(int i=0;i<6;i++){
+         if(float(i)>=reveal||i==4)continue;
+         vec4 c=cards[i];vec2 d=q-c.xy;
+         vec2 normal=vec2(sin(c.w),cos(c.w));
+         d=vec2(dot(d,vec2(normal.y,-normal.x)),dot(d,normal))/vec2(sizes[i].x*.44,.34);
+         rgb*=1.-.8*exp(-dot(d,d));
+       }
+       rgb*=1.-.55*exp(-dot(q-actor.xy,q-actor.xy)*6.)*actorAlpha;
      }
-     rgb*=1.-.48*exp(-dot(q.xz-actor.xy,q.xz-actor.xy)*6.)*actorAlpha;
    }
  }
- if(ray.x>0.&&(4.-origin.x)*inv.x<dist){dist=(4.-origin.x)*inv.x;openRay=true;}
- if(ray.z>0.&&(2.8-origin.z)*inv.z<dist){dist=(2.8-origin.z)*inv.z;openRay=true;}
+ // Only the two real exterior apertures can reveal the street beyond.
+ if(ray.x>.00001&&(4.-origin.x)/ray.x<dist){dist=(4.-origin.x)/ray.x;openRay=true;}
+ if(ray.z>.00001&&(2.8-origin.z)/ray.z<dist){dist=(2.8-origin.z)/ray.z;openRay=true;}
+ expose(hero,0);expose(second,1);expose(plant,2);
  // A rigged actor rendered once from the actual eye, shared across panes.
  if(actorAlpha>0.){
    vec3 centre=vec3(actor.x,1.1,actor.y),forward=normalize(centre-camera);
@@ -173,87 +203,36 @@ void main(){
      if(a.a>.25){rgb=encode(a.rgb)*actorAlpha;dist=t;openRay=false;}
    }
  }
- // March the camera ray through the real occupancy masks. Skip whole
- // transparent blocks. DDA advances to the next slice with no fixed-step gaps.
- if(loaded>.5){
-   vec3 start=(origin+vec3(4.,0.,2.8))*64.;
-   float t=.001;
-   for(int i=0;i<230;i++){
-     if(t>=dist*64.)break;
-     vec3 q=start+ray*t;
-     ivec3 cell=ivec3(floor(q));
-     if(any(lessThan(cell,ivec3(0)))||any(greaterThanEqual(cell,ivec3(512,256,360))))break;
-     int block=word(texelFetch(directory,cell/8,0).rg);
-     float stride=8.;
-     if(block!=0){
-       ivec3 v=cell&7;
-       int idx=block*512+v.x+8*v.y+64*v.z;
-       int value=word(texelFetch(slices,ivec2(idx&1023,idx>>10),0).rg);
-       if(value!=0){rgb=unpack565(value);openRay=false;break;}
-       stride=1.;
-     }
-     vec3 jump=((floor(q/stride)+step(vec3(0.),ray))*stride-q)*inv;
-     t+=max(0.,min(jump.x,min(jump.y,jump.z)))+.001;
-   }
- }
+ expose(seat,3);expose(lightPhoto,4);expose(nearPhoto,5);
  if(openRay)discard;
  float glare=pow(1.-abs(normalize(p-eye).z),3.);
  rgb=mix(rgb*lum,vec3(.26,.32,.4),.038+.26*glare);
  gl_FragColor=vec4(mix(rgb,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
 }`;
-async function stack(id){
- const res=await fetch('city/stacks/'+id+'.bin');
- if(!res.ok)throw Error('Missing stack '+id);
- const bytes=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
- const offset=64*32*45*2;
- const directory=new T.Data3DTexture(bytes.subarray(0,offset),64,32,45);
- const pool=new Uint8Array(Math.ceil((bytes.length-offset)/2048)*2048);
- pool.set(bytes.subarray(offset));
- const slices=new T.DataTexture(pool,1024,pool.length/2048);
- for(const tex of [directory,slices]){tex.format=T.RGFormat;tex.needsUpdate=true}
- return {directory,slices}
-}
-function stream(p,want){
- if(want&&!p.stack){
-   const slot=p.stack={};
-   slot.ready=stack(p.id).then(data=>{
-    if(p.stack===slot){Object.assign(slot,data);redraw()}
-    else for(const tex of Object.values(data))tex.dispose()
-   }).catch(e=>console.warn(e))
- }else if(!want&&p.stack){
-   p.stack.directory?.dispose();p.stack.slices?.dispose();p.stack=null;
-   for(const pane of p.panes)if(pane.windowMat){
-    const u=pane.windowMat.uniforms;u.directory.value=u.slices.value=u.actorMap.value=null
-   }
- }
-}
-function windowPane(pane,room,photo,detailed){
+function windowPane(pane,room){
  if(!pane.capture)pane.capture=pane.material;
  const side=pane.capture.uniforms.kind.value===1;
  if(!pane.windowMat){
-   const v=value=>({value});
-   const feet=room.items.filter(o=>o.y===0).slice(0,4).map(o=>new V(o.x,o.z,Math.max(.48,Math.sqrt(o.w*o.d)*.79)));
-   const uniforms={span:v(pane.capture.uniforms.span.value),side:v(+side),feet:v(feet),
-    wood:v(picture(room.id%3===1?'city/slate_floor_02.jpg':'city/wood.jpg')),floorLine:v(room.s.floor),
-    slices:v(null),directory:v(null),loaded:v(0),photo:v(null),returnPhoto:v(null),
-    crop:v(new T.Vector4()),sideCrop:v(new T.Vector4()),actor:v(new T.Vector4()),
+   const v=value=>({value}),rows=composition(room.id);
+   const uniforms={span:v(pane.capture.uniforms.span.value),side:v(+side),
+    wood:v(picture(room.id%3===1?'city/slate_floor_02.jpg':'city/wood.jpg')),
+    farPhoto:v(picture('art/photos/far'+themes[room.id]+'.webp')),
+    shift:v(((room.id*7)%9-4)*.018),reveal:v(6),
+    cards:v(rows.map(([k,x,z,y,w,h,a])=>new T.Vector4(x,z,y,a))),
+    sizes:v(rows.map(r=>new T.Vector2(r[4],r[5]))),actor:v(new T.Vector4()),
     actorMap:v(null),effectMap:v(null),actorAlpha:v(0),fxAlpha:v(0),lum:v(1)};
+   ['hero','second','plant','seat','lightPhoto','nearPhoto'].forEach((key,i)=>{
+     const tex=picture('art/photos/'+rows[i][0]+'.webp');
+     tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;uniforms[key]=v(tex)
+   });
    pane.windowMat=new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms})
  }
  pane.material=pane.windowMat;
  const u=pane.material.uniforms;
- u.photo.value=detailed?room.wallPair.maps[0]:photo;
- u.returnPhoto.value=detailed?room.wallPair.maps[1]:photo;
  u.lum.value=settings.lights?1:.27;
- for(const [i,c] of [u.crop,u.sideCrop].entries()){
-   const k=room.id+i*50;
-   if(detailed)c.value.set(.002,.002,.996,.996);
-   else c.value.set((k%10+4/232)/10,(9-Math.floor(k/10)+4/168)/10,224/2320,160/1680)
- }
- u.slices.value=room.stack?.slices||null;u.directory.value=room.stack?.directory||null;
- u.loaded.value=+!!u.slices.value;
+ u.reveal.value=settings.layers??6;
  u.actorMap.value=room.actorTarget?.texture||null;
- u.actorAlpha.value=room.actorVisible?1:0;
+ u.actorAlpha.value=room.actorVisible&&u.reveal.value>=3?1:0;
  u.actor.value.set(room.fig?.n.position.x||0,0,0,0);
  u.effectMap.value=room.fx?.tex||null;u.fxAlpha.value=room.fx?.n.visible?1:0
 }
@@ -310,5 +289,5 @@ function trim(tick){
    a.tex.dispose();a.tex.image.close();cache.delete(id)
  }
 }
-return {make,set,fetchField,trim,windowPane,stream,stack}
+return {make,set,fetchField,trim,windowPane,composition}
 })();

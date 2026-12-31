@@ -30,14 +30,15 @@ function togglePause(){
 settings.playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;togglePause();
 function panelInfo(){
  let p=places[focusId],id=p.id;
+ $('peel').style.display=p.out||settings.detail!=='quad'?'none':'';
  $('concertSettings').hidden=id!==52;
  $('placeName').textContent=p.s.name;
  $('solo').href='room.html?scene='+(p.out?1:id+1);
  $('activity').replaceChildren(new Option('Scene mix','mix'),new Option('Empty','still'));
  for(let k of [...p.s.actions,...p.s.effects])$('activity').append(new Option((p.out?OUTDOOR:INDOOR)[k],k));
  $('activity').value=settings.act;
- $('compare').href='compare.html?scene='+(p.out?1:id+1);
- $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Both panes sample one stack. Drag around the corner to inspect the furniture. Each window uses two triangles.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
+ $('compare').href=id===52?'crowd.html':'compare.html?scene='+(p.out?1:id+1);
+ $('summary').textContent=id===52?'Choose Scene mix or Concert crowd. Toggle People to hide the audience. Enable Performance display to check frame rate.':settings.detail==='quad'?(p.out?'Outdoor lots stay adaptive. The storefronts use two triangles per window.':'Drag Photo layers to zero, then reveal each exposure. The camera stays fixed when paused. Both windows share the same stack.'):p.out?'72 captures around this location. Adaptive mode shows full geometry at close range.':'25 front captures and 25 side captures share the same room. Choose Baked views to inspect the effect up close.';
  document.title=p.s.name+' · Parallax City';
  const url=new URL(location.href);url.searchParams.set('scene',id+1);history.replaceState(null,'',url)
 }
@@ -156,7 +157,9 @@ $('quality').onchange=e=>{
  history.replaceState(null,'',url);panelInfo()
 };
 $('guests').onchange=e=>{settings.guests=+e.target.value;redraw()};
-$('bodyDetail').onchange=e=>{settings.lite=e.target.value==='lite';redraw()};
+$('layers').oninput=e=>{settings.layers=+e.target.value;$('layerCount').textContent=settings.layers+' / 6';redraw()};
+settings.crowdMode='slices';
+$('bodyDetail').onchange=e=>{settings.crowdMode=e.target.value;settings.lite=e.target.value==='lite';redraw()};
 $('moveSpeed').onchange=e=>settings.speed=+e.target.value;
 $('resolution').onchange=()=>resize();
 $('stats').onchange=e=>$('perf').hidden=!e.target.checked;

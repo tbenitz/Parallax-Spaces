@@ -248,14 +248,14 @@ function update(){
    const d=p.distance;
    if(!p.sphere)p.sphere=new T.Sphere(new V3(p.x,p.out?4:2,p.z),p.out?11:5.6);
    p.g.visible=frustum.intersectsSphere(p.sphere);
-   if(!p.out)updateWalls(p,d<21||p.wallPair&&d<29);
+   if(!p.out&&!quad)updateWalls(p,d<21||p.wallPair&&d<29);
    const windowOnly=quad&&!p.out;
    if(p.layers&&p.layers.visible===windowOnly){
       p.layers.visible=!windowOnly;
       freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null
    }
    if(!p.out){
-     Fields.stream(p,windowOnly&&p.g.visible&&d<(p.stack?34:28));
+
      if(!windowOnly||!p.g.visible||d>34)Performers.expose(p,false)
    }
    if(!p.g.visible)continue;
@@ -267,19 +267,18 @@ function update(){
    const tex=!windowOnly&&d<(p.out?70:53)&&!use&&interest++<5?Fields.fetchField(p.id,tick):null;
    p.sign.color.setHex(settings.lights?0xffffff:0x666679);
    if(d<42&&animations++<7)animate(p,clock2,focused);
-   else if(p.fig){if(p.crowd)p.crowd.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
-   if(windowOnly&&d<=34)Performers.expose(p,!!p.stack&&!!p.fig);
+   else if(p.fig){if(p.crowd)p.crowd.root.visible=false;if(p.sliced)p.sliced.root.visible=false;freeLayer(p.fig);freeLayer(p.fx);p.fig=p.fx=p.key=null}
+   if(windowOnly&&d<=34)Performers.expose(p,!!p.fig);
    for(const [opening,pane] of p.panes.entries()){
     pane.visible=windowOnly||!!tex;
     if(windowOnly){
-      const ready=p.wallPair?.ready===2;
-      Fields.windowPane(pane,p,ready?p.wallPair.maps[opening]:interiors,ready)
+      Fields.windowPane(pane,p)
     }else{
       if(pane.capture)pane.material=pane.capture;
       if(tex)Fields.set(pane,tex,cam,settings.lights?1:.45,settings.detail==='depth')
     }
    }
-   p.display=p.crowd?.root.visible?p.crowd.count+' spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
+   p.display=p.sliced?.root.visible?p.sliced.bodies.count+' sliced spectators':p.crowd?.root.visible?p.crowd.count+' mesh spectators':windowOnly?'Photo stack · 2 triangles/window':use?'3D':tex?(settings.detail==='depth'?'Depth':'RGB-D'):'…'
  }
  Fields.trim(tick)
 }

@@ -27,12 +27,22 @@ const Performers=(()=>{
    rigs[name==='gray'?0:1]=build(await new T.GLTFLoader().parseAsync(await new Response(stream).arrayBuffer(),''));
    redraw()
  }};
+ let requested=false;
+ function needActors(){
+   if(requested||!document.head)return;
+   requested=true;
+   for(const k of ['gray','lilac']){
+     const script=document.createElement('script');script.src='room/'+k+'.js';
+     document.head.append(script)
+   }
+ }
  const local=new V3(),target=new V3(),clear=new T.Color();
  function expose(p,enabled){
    p.actorVisible=false;
    if(!enabled){p.actorTarget?.dispose();p.actorTarget=null;return}
    const f=p.fig,rig=rigs[p.id%2];
-   if(!rig||!f?.n.visible)return;
+   if(!f?.n.visible)return;
+   if(!rig){needActors();return}
    const {stage,pose,root}=rig,x=f.n.position.x;
    root.position.x=x;root.rotation.y=f.dir*Math.PI*.5;
    if(f.stride<.2)root.rotation.y+=f.dir*(f.action==='browse'?1.48:-.84);
@@ -71,9 +81,13 @@ const Performers=(()=>{
  }
  // Pose groups share vertex buffers across 400 independent ground transforms.
  function audience(p,t,show){
-   if(!show||!rigs[0]||!rigs[1]){if(p.crowd)p.crowd.root.visible=false;return}
+   if(p.sliced)p.sliced.root.visible=false;
+   if(p.crowd)p.crowd.root.visible=false;
+   if(show&&settings.crowdMode==='slices'){Crowd.show(p,t,settings.guests??400);return}
+   if(!show)return;
+   if(!rigs[0]||!rigs[1]){needActors();return}
    if(!p.crowd){
-     const root=group(p.g),batches=[],dummy=new T.Object3D(),tint=new T.Color();
+     const root=group(p.g),batches=[];
      const shadows=new T.InstancedMesh(sheet,shade,400);root.add(shadows);
      for(let i=0;i<20;i++){
        const rig=rigs[i%2],src=rig.body.geometry;
@@ -84,13 +98,7 @@ const Performers=(()=>{
        rig.reduced??=reduced(src);
        batches.push({n,rig,clip:['torcer','acenar','comemorar','parado','pular','torcer','parado'][i%7]});
        for(let j=0;j<20;j++){
-         const k=(j*20+i)*137%400,col=k%25,row=Math.floor(k/25);
-         let x=(col-12)*.73+(rand(k+25)-.5)*.115,z=1.19+row*.585+(rand(k+11)-.5)*.1;
-         if(row>=11&&Math.abs(x)>6.05)x+=Math.sign(x)*2.71;
-         dummy.position.set(x,0,z);dummy.rotation.set(0,Math.PI+Math.atan2(x*.77,z+4)+.4*(rand(k+9)-.5),0);
-         dummy.scale.set(.85+rand(k+6)*.21,.86+rand(k+3)*.24,.94);dummy.updateMatrix();
-         n.setMatrixAt(j,dummy.matrix);n.setColorAt(j,tint.setHSL(rand(k+8),.38,.43+rand(k+52)*.43));
-         dummy.position.y=.027;dummy.rotation.set(-Math.PI*.5,0,0);dummy.scale.set(.9,.63,1);dummy.updateMatrix();shadows.setMatrixAt(j*20+i,dummy.matrix)
+         Crowd.place(n,j,shadows,j*20+i)
        }
      }
      p.crowd={root,batches,shadows,last:-1}

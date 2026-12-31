@@ -2,7 +2,7 @@
 (async()=>{
 const $=elem,params=new URLSearchParams(location.search);
 const id=clamp((Number(params.get('scene'))|0)-1,0,49),room=places[id];
-const labels=['Depth slices','3D furniture','Two photo panels'],notes=['Two triangles per window','Original textured meshes','Background and floor only'];
+const labels=['Photo stack','3D furniture','Two photo panels'],notes=['Two triangles per window','Original textured meshes','Background and floor only'];
 const cards=labels.map((name,i)=>{
  const el=document.createElement('article');
  el.innerHTML='<div><h2>'+name+'</h2><small>'+notes[i]+'</small></div><canvas aria-label="'+name+'"></canvas><div><output>…</output><div class="detail"></div><div class="delta"></div></div>';
@@ -11,29 +11,6 @@ const cards=labels.map((name,i)=>{
 $('back').href='city.html?scene='+(id+1);
 for(const p of places.slice(0,50))$('rooms').add(new Option(p.s.name,p.id,false,p.id===id));
 $('rooms').onchange=()=>location.assign('compare.html?scene='+(+$('rooms').value+1));
-function cost(root){
- const maps=new Set(),buffers=new Set();let images=0,meshBytes=0,tri=0;
- root.traverse(n=>{
-  if(!n.isMesh)return;
-  const g=n.geometry;
-  for(const a of [...Object.values(g.attributes),g.index,n.instanceMatrix])if(a)buffers.add(a.array);
-  tri+=(g.index?.count||g.attributes.position.count)*(n.count||1)/3;
-  if(n.material.map)maps.add(n.material.map);
-  for(const u of Object.values(n.material.uniforms||{}))if(u.value?.isTexture)maps.add(u.value)
- });
- for(const a of buffers)meshBytes+=a.byteLength;
- for(const m of maps){
-  let {width:w,height:h}=m.image;
-  if(m.image.data){images+=m.image.data.byteLength;continue}
-  while(true){
-   images+=w*h*4;
-   if(!m.generateMipmaps||w===1&&h===1)break;
-   w=Math.max(1,w>>1);h=Math.max(1,h>>1)
-  }
- }
- return {images,meshBytes,tri,total:images+meshBytes}
-}
-const fmt=n=>(n/1048576).toFixed(2)+' MiB';
 function stage(){
  const s=new T.Scene();s.background=new T.Color(0x272c37);
  s.add(sun2.clone(),world.children.find(o=>o.isHemisphereLight).clone());return s
@@ -97,9 +74,9 @@ const maps=await Promise.all(['art/'+id+'.webp','art/side/'+id+'.webp',id%3===1?
    const check=()=>{if(t.image)resolve(t);else if(performance.now()>60000)reject(Error(url));else requestAnimationFrame(check)};check()
  }
 })));
-room.wallPair={maps,ready:2};room.stack=await Fields.stack(id);
+room.wallPair={maps,ready:2};
 for(const k of [0,1]){
- const pane=Fields.make(k);Fields.windowPane(pane,room,maps[k],true);scenes[0].add(pane)
+ const pane=Fields.make(k);Fields.windowPane(pane,room);scenes[0].add(pane)
 }
 for(const s of scenes.slice(1)){
  for(const side of [0,1]){
@@ -114,6 +91,15 @@ for(const s of scenes.slice(1)){
  panel(s,0x3d3330,0,4,0,8,5.6).rotation.x=Math.PI/2
 }
 await Promise.all(room.items.map(o=>Models.add(scenes[1],o,id)));
+const layers=[];
+scenes[0].traverse(n=>{if(n.isMesh)layers.push(n.material.uniforms)});
+$('layers').oninput=()=>{
+ for(const u of layers)u.reveal.value=+$('layers').value;
+ $('layerCount').textContent=$('layers').value+' / 6';redraw()
+};
+await Promise.all(Object.values(layers[0]).filter(u=>u.value?.isTexture).map(u=>new Promise((resolve,reject)=>{
+ const start=performance.now();function check(){if(u.value.image)resolve();else if(performance.now()-start>45000)reject(Error('Photo unavailable'));else requestAnimationFrame(check)}check()
+})));
 const costs=scenes.map(cost);
 costs.forEach((b,i)=>{
  const c=cards[i],pct=100*(1-b.total/costs[1].total);
