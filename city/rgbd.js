@@ -116,7 +116,8 @@ void main(){
  if(side)rd=vec3(rd.z,rd.y,-rd.x);
  vec3 edge=mix(vec3(-4.,0.,-2.8),vec3(4.,4.,2.8),step(vec3(0.),rd));
  vec3 t=(edge-ro)/mix(vec3(1.),rd,step(vec3(.00001),abs(rd)));
- t=mix(vec3(1.e6),t,step(vec3(.00001),abs(rd)));
+ // Boolean selection avoids rounding short hit distances against a large sentinel.
+ t=mix(t,vec3(1.e6),lessThan(abs(rd),vec3(.00001)));
  float limit=min(t.x,min(t.y,t.z));
  vec3 hit=ro+rd*limit;
  bool exitGlass=(limit==t.x&&rd.x>0.)||(limit==t.z&&rd.z>0.);
