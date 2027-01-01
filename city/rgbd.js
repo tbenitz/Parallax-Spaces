@@ -1,6 +1,5 @@
 'use strict';
-// A sheet holds the view-dependent layer. The large walls, lights, shadows and
-// moving actors can be changed without baking again. Alpha is data, never opacity.
+// RGB encodes the rendered colour, alpha the camera-axis distance.
 const Fields=(()=>{
 const vertexShader=`
 uniform vec2 span;
@@ -14,109 +13,29 @@ void main(){
  p=vec3((uv-.5)*span,0.);
  gl_Position=projectionMatrix*pt;
 }`;
-const fragmentShader=`
-uniform sampler2D atlas;
-uniform float kind,lum,debugDepth;
-uniform vec2 span,primary,secondary;
-vec2 tile=vec2(0.);
-uniform mat3 alignCapture,alternate;
-uniform mat4 projectionMatrix;
-varying vec3 p,eye;
-varying float vz;
-// Offset the reference camera to aim through the aperture. The camera for
-// a side capture sees -Z as its local right. Exterior cameras rotate in 3D.
-vec4 tap(vec3 q,float farZ){
- vec2 uv;
- if(kind>1.5){
-  uv=q.xy*32./((32.-q.z)*span);
- }else{
-  vec2 cam=vec2((tile.x-kind*5.-2.)*7.7,tile.y<.5?-2.:tile.y<1.5?-.5:tile.y<2.5?1.:tile.y<3.5?3.5:8.);
-  uv=(11.*q.xy-cam*q.z)/((11.-q.z)*span);
- }
- uv=uv*vec2(1.,-1.)+.5;
- if(any(greaterThan(abs(uv-.5),vec2(.499)))) return vec4(0.,0.,0.,100.);
- vec2 grid=kind>1.5?vec2(8.,9.):vec2(10.,5.);
- vec4 rgba=texture2D(atlas,(tile+uv)/grid);
- rgba.a=rgba.a>.975?100.:(rgba.a*255.-36.)/207.*farZ;
- return rgba;
-}
-vec4 resolveView(mat3 rotation){
- bool outSide=kind>1.5;
- float D=outSide?24.:kind>.5?8.:5.6;
- float start=outSide?12.:0.;
- vec3 v=rotation*(p-eye);
- vec3 anchor=rotation*p;
- if(v.z>=-.005)return vec4(0.);
- vec3 slope=v/(-v.z);
- vec3 origin=anchor+slope*(anchor.z-start);
- // Find the first visible point at the recorded depth, with two refinement
- // samples to keep furniture edges from swimming between camera positions.
- float best=100.,quality=1e3;
- vec3 rgb=vec3(0.);
- float steps=eye.z>62.?6.:eye.z>32.?10.:21.;
- float stepSize=D/steps;
- for(int i=0;i<21;i++){
-  if(float(i)>=steps)break;
-  float d=(float(i)+.5)*stepSize;
-  vec4 a=tap(origin+slope*d,D);
-  float err=abs(a.a-d);
-  if(err>stepSize*1.37||a.a>best)continue;
-  for(int j=0;j<2;j++){
-   vec4 b=tap(origin+slope*a.a,D);
-   if(b.a>50.)break;
-   err=abs(b.a-a.a);
-   a=b;
-  }
-  if(err<stepSize*.61&&err<quality+.04){
-   quality=err;best=a.a;rgb=a.rgb;
-   if(err<.09)break;
-  }
- }
- if(best>50.)return vec4(0.);
- float z=vz*(1.+(best-start+anchor.z)/(-v.z));
- if(z>=-.05)return vec4(0.);
- return vec4(rgb,-z);
-}
-void main(){
- tile=primary;
- vec4 a=resolveView(alignCapture);
- // A neighboring capture can see around edges hidden from the main camera.
- if(a.w==0.&&eye.z<40.){
-    tile=secondary;
-    a=resolveView(alternate);
- }
- if(a.w==0.)discard;
- float z=-a.w;vec3 rgb=a.rgb;
- gl_FragDepth=.5+.5*(projectionMatrix[2][2]*z+projectionMatrix[3][2])/(-z);
- vec3 color=rgb*lum;
- color=mix(color,vec3(.35,.37,.48),1.-exp(-.000030*z*z));
- if(debugDepth>.5)color=mix(vec3(.08,.26,.43),vec3(1.,.68,.24),clamp(1.-(-z-eye.z+(kind>1.5?12.:0.))/(kind>1.5?24.:kind>.5?8.:5.6),0.,1.));
- gl_FragColor=vec4(color,1.);
-}
-
-`;
-const unit=new THREE.PlaneGeometry(1,1),V=THREE.Vector3;
+const unit=new THREE.PlaneGeometry(1,1);
 function make(kind){
- let w=[8,5.6,22][kind],h=kind===2?15.7142857:4;
- const span={value:new T.Vector2(w,h)};
- const material=kind===2?new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
-   kind:{value:kind},atlas:{value:null},lum:{value:1},debugDepth:{value:0},span,
-   primary:{value:new T.Vector2()},secondary:{value:new T.Vector2()},
-   alternate:{value:new T.Matrix3()},alignCapture:{value:new T.Matrix3()}
- }}):new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms:{
+ const span={value:new T.Vector2(kind?5.6:8,4)};
+ const material=new T.ShaderMaterial({defines:{WINDOW_QUAD:1},vertexShader,fragmentShader:photoShader,uniforms:{
+   sheetDepth:{value:null},splitSheet:{value:0},hero:{value:null},depthMap:{value:null},activeView:{value:new T.Vector4()},daylight:{value:0},
    span,stack:{value:null},distant:{value:null},districtCell:{value:new T.Vector4()},
    device:{value:new T.Vector4()},deviceInfo:{value:new T.Vector4()},
    coarseMix:{value:0},region:{value:new T.Vector4()},side:{value:kind},reveal:{value:0},lum:{value:1}
  }});
  const pane=new T.Mesh(unit,material);
- pane.scale.set(w,h,1);
- pane.position.set(kind===1?4:0,kind===2?4:2,kind===0?2.8:0);
+ pane.scale.set(span.value.x,4,1);
+ pane.position.set(kind===1?4:0,2,kind===0?2.8:0);
  if(kind===1)pane.rotation.y=Math.PI/2;
  return pane
 }
 // The capture rectangles are in top-left bake coordinates. The WebGL
 // texture is flipped once on upload. Both windows project into this field.
 const stackGLSL=`
+uniform highp sampler2D sheetDepth;
+uniform float splitSheet;
+float axial(highp sampler2D photos,vec2 q,bool splitZ){
+ return splitZ?textureLod(sheetDepth,q,0.).r:textureLod(photos,q,0.).a;
+}
 struct Line {
  vec2 start,stepUV,low,high;
  float base,rate;
@@ -127,7 +46,7 @@ Line makeLine(vec3 ro,vec3 rd,vec2 angles,vec4 rect,vec4 region,vec2 res){
  vec3 axis=vec3(sn*c,s,cs*c);
  vec3 right=vec3(cs,0.,-sn)/(8.*abs(cs)+5.6*abs(sn));
  vec3 up=vec3(-sn*s,c,-cs*s)/(4.*c+abs(s)*(8.*abs(sn)+5.6*abs(cs)));
- vec2 full=region.z<.5?vec2(240.,60.):vec2(1280.,720.);
+ vec2 full=region.z<.5?vec2(240.,60.):res;
  vec2 size=region.zw*rect.zw/full;
  vec2 corner=region.xy+region.zw*vec2(rect.x,full.y-rect.y-rect.w)/full;
  return Line(corner+size*(.5+vec2(dot(ro,right),dot(ro,up))),
@@ -147,8 +66,7 @@ vec4 projectPhoto(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,vec2 tile,b
    else rect=vec4(tile.x*24.+(tile.y==4.?120.:0.),36.,24.,10.);
  }
  vec2 res=vec2(textureSize(photos,0));
- // Hero sheets are 2x the authoring 1280x720 layout. District LODs stay 1x.
- if(!farView&&res.x>2000.)rect*=2.;
+ if(!farView)rect*=res.xyxy/vec4(1280.,720.,1280.,720.);
  Line l=makeLine(ro,rd,angles,rect,region,res);
  if(l.rate<.12)return vec4(0.);
  // A ray almost parallel to the capture axis crosses fewer texels.
@@ -157,12 +75,13 @@ vec4 projectPhoto(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,vec2 tile,b
  for(int i=0;i<72;i++){
    vec2 q=l.start+t*l.stepUV;
    if(any(lessThan(q,l.low-.5/res))||any(greaterThan(q,l.high+.5/res)))break;
-   float depth=textureLod(photos,clamp(q,l.low,l.high),0.).a*depthScale;
+   float depth=axial(photos,clamp(q,l.low,l.high),!farView&&splitSheet>.5)*depthScale;
    float diff=depth-(l.base+t*l.rate);
    if(depth<11.04&&diff<.023&&gap>=-.023){
      float hit=mix(previous,t,clamp(gap/max(.0001,gap-diff),0.,1.));
      vec2 coord=coordAt(l,hit);
      vec4 raw=texelFetch(photos,ivec2(coord*res),0);
+     if(!farView&&splitSheet>.5)raw.a=texelFetch(sheetDepth,ivec2(coord*res),0).r;
      float expected=l.base+hit*l.rate;
      if(abs(raw.a*depthScale-expected)<(farView?.72:.13)){
        // Tighten the district reconstruction kernel continuously around
@@ -170,6 +89,7 @@ vec4 projectPhoto(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,vec2 tile,b
        vec2 f=fract(coord*res-.5);
        vec2 sampleUV=farView?coord+.57*(f*f*(3.-2.*f)-f)/res:coord;
        vec4 filtered=textureLod(photos,clamp(sampleUV,l.low,l.high),0.);
+       if(!farView&&splitSheet>.5)filtered.a=textureLod(sheetDepth,coord,0.).r;
        // Never blend a foreground color with a distant pixel at a silhouette.
        float edge=.78*smoothstep(.08,.34,abs(filtered.a-raw.a)*depthScale);
        return vec4(mix(filtered.rgb,raw.rgb,farView?.42*edge:edge),hit+.001);
@@ -186,25 +106,26 @@ vec4 uncovered(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,bool farView){
  float col=rd.x<0.?(rd.z<0.?0.:1.):(rd.z<0.?3.:2.);
  float row=rd.y<0.?1.:0.;
  vec2 res=vec2(textureSize(photos,0));
- vec4 cleanRect=farView?vec4((col+4.*row)*30.,46.,30.,14.):
-                 vec4(col*320.,480.+row*120.,320.,120.);
- if(!farView&&res.x>2000.)cleanRect*=2.;
- Line l=makeLine(ro,rd,vec2(45.+90.*col,mix(-32.,32.,row)),cleanRect,region,res);
+ Line l=makeLine(ro,rd,vec2(45.+90.*col,mix(-32.,32.,row)),
+                 farView?vec4((col+4.*row)*30.,46.,30.,14.):
+                 vec4(col*320.,480.+row*120.,320.,120.)*(res.xyxy/vec4(1280.,720.,1280.,720.)),region,res);
  float lo=0.,hi=10.6;
  for(int j=0;j<9;j++){
    float t=(lo+hi)*.5;
    vec2 q=l.start+l.stepUV*t;
-   float depth=textureLod(photos,coordAt(l,t),0.).a*depthScale;
+   float depth=axial(photos,coordAt(l,t),!farView&&splitSheet>.5)*depthScale;
    if(any(lessThan(q,l.low))||any(greaterThan(q,l.high))||depth>11.025||depth<=l.base+t*l.rate)hi=t;
    else lo=t;
    if(farView&&j==5)break;
  }
  vec2 at=coordAt(l,lo);
  vec4 pixel=textureLod(photos,at,0.);
+ if(!farView&&splitSheet>.5)pixel.a=textureLod(sheetDepth,at,0.).r;
  if(pixel.a>.993){
    // The silhouette can be narrower than a district texel.
    at=mix(at,(l.low+l.high)*.5,farView?.15:.025);
    pixel=textureLod(photos,at,0.);
+   if(!farView&&splitSheet>.5)pixel.a=textureLod(sheetDepth,at,0.).r;
  }
  return vec4(pixel.rgb,lo+.001);
 }
@@ -286,7 +207,9 @@ vec3 traceStack(highp sampler2D photos,vec4 region,vec3 ro,vec3 rd,float mode){
  return best.rgb;
 }`;
 const photoShader=`
-uniform sampler2D stack,distant;
+uniform sampler2D stack,distant,hero,depthMap;
+uniform vec4 activeView;
+uniform float daylight;
 uniform vec4 districtCell;
 uniform vec4 device,deviceInfo;
 uniform float coarseMix;
@@ -295,6 +218,36 @@ uniform vec4 region;
 varying vec3 p,eye;
 varying float vz;
 ${stackGLSL}
+// Start at the measured crossing from the multi-view pass. Refine on
+// the selected 2K camera ray. A depth mismatch means the surface is
+// occluded from this camera, so retain the other capture in that case.
+float readZ(vec2 q){
+ return (activeView.w>.5?textureLod(depthMap,q,0.).r:textureLod(hero,q,0.).a)*depthScale;
+}
+vec3 refine(vec3 origin,vec3 dir,vec3 base,inout float hit){
+ vec2 res=vec2(textureSize(hero,0));
+ Line l=makeLine(origin,dir,activeView.xy,vec4(0.,0.,res),vec4(0.,0.,1.,1.),res);
+ if(l.rate<.56)return base;
+ float t=hit;
+ float err=1.;
+ vec2 q;
+ for(int i=0;i<5;i++){
+   q=l.start+t*l.stepUV;
+   if(any(lessThan(q,l.low))||any(greaterThan(q,l.high)))return base;
+   float delta=readZ(q)-l.base-t*l.rate;
+   err=abs(delta);
+   if(err<.003||err>.32)break;
+   if(i<4)t+=delta*.82/l.rate;
+ }
+ float weight=activeView.z*smoothstep(.57,.78,l.rate)*(1.-smoothstep(.018,.07,err))
+       *(1.-smoothstep(.10,.23,abs(t-hit)));
+ if(weight<=.001)return base;
+ // Reject depth-filtered values between two unrelated silhouettes.
+ vec2 center=(floor(q*res)+.5)/res;
+ if(abs(readZ(center)-l.base-t*l.rate)>.080)return base;
+ hit=mix(hit,t,weight);
+ return mix(base,textureLod(hero,q,0.).rgb,weight);
+}
 void main(){
  vec3 ray=normalize(p-eye);
  vec3 origin=side>.5?vec3(4.,p.y,-p.x):vec3(p.xy,2.8);
@@ -305,10 +258,25 @@ void main(){
    vec3 coarse=traceStack(distant,districtCell,origin,dir,0.);
    color=mix(color,coarse,coarseMix);
  }
+ if(activeView.z>0.&&reveal==0.)color=refine(origin,dir,color,hit);
+ // Window light falls off into the room, independently of circuit power.
+ vec3 point=origin+dir*hit;
+ float daylightMask=exp(-.29*max(0.,min(4.-point.x,2.8-point.z)));
+ vec3 indirect=vec3(.68,.88,1.28)*daylight*(.42+.88*daylightMask);
+ if(reveal==0.)color*=vec3(lum*lum)+indirect;
  // Project the embedded screen in room coordinates. Only overwrite
  // samples that agree with its measured depth, including at the corner.
  if(device.w>0.&&reveal==0.){
    vec3 normal=vec3(deviceInfo.x,0.,deviceInfo.y);
+   vec3 fromPanel=point-device.xyz;
+   if(deviceInfo.z>.5){
+     float time=deviceInfo.w;
+     vec3 flicker=mix(vec3(.07,.32,.86),vec3(.8,.19,.08),.45+.37*sin(time*.81));
+     float pulse=.86+.07*sin(time*4.)+.06*sin(time*9.8)+.08*cos(time*1.9);
+     float spill=max(0.,dot(normal,fromPanel))/
+          (.42+dot(fromPanel,fromPanel));
+     color+=flicker*(spill*pulse*device.w*.13)*(1.-smoothstep(device.w,device.w*2.2,length(fromPanel)));
+   }
    float denom=dot(dir,normal);
    if(denom<-.055){
      float t=dot(device.xyz-origin,normal)/denom;
@@ -321,8 +289,8 @@ void main(){
  }
  color=max(1.055*pow(color,vec3(1./2.4))-.055,vec3(0.));
  float glare=.025+.16*pow(1.-abs(ray.z),3.);
- color=mix(color*lum,vec3(.26,.32,.4),glare);
- gl_FragColor=vec4(mix(color,vec3(.395,.39,.5),1.-exp(-.00003*vz*vz)),1.);
+ color=mix(color,vec3(.26,.32,.4)+daylight*.18,glare);
+ gl_FragColor=vec4(mix(color,mix(vec3(.395,.39,.5),vec3(.78,.85,.91),daylight),1.-exp(-.00003*vz*vz)),1.);
 }`;
 const detail=new Map(),retry=new Map(),limit=3;
 let district;
@@ -332,13 +300,14 @@ function compact(t){
  return t
 }
 function atlas(){
- if(!district)district=compact(loader2.load('art/fields/district.webp?v=30',redraw));
+ if(!district)district=compact(loader2.load('art/fields/district.webp?v=31',redraw));
  return district
 }
 function release(id,e){
  detail.delete(id);e.controller.abort();
- for(const u of e.bindings)if(u.stack.value===e.t)u.stack.value=null;
- e.t.dispose();e.t.image?.close();e.t.image=null
+ for(const u of e.bindings)if(u.stack.value===e.t){u.stack.value=null;u.sheetDepth.value=null;u.splitSheet.value=0}
+ e.depth?.dispose();
+ e.t.dispose();e.t.image?.close?.();e.t.image=null
 }
 function reserve(id){
  // Life visits visible rooms in priority order. Protect only rooms
@@ -349,25 +318,197 @@ function reserve(id){
    release(...victim)
  }
  const t=compact(new T.Texture()),controller=new AbortController();
- t.name='art/fields/'+id+'.webp?v=30';t.flipY=false;
+ t.name='art/fields/'+id+'.webp?v=31';t.flipY=false;
  const e={t,controller,bindings:new Set(),tick};detail.set(id,e);
  e.ready=fetch(t.name,{signal:controller.signal}).then(r=>{
    if(!r.ok)throw Error('Stack '+id+' HTTP '+r.status);
    return r.blob()
- }).then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
-   if(detail.get(id)!==e){img.close();return}
-   if(!((img.width===1280&&img.height===720)||(img.width===2560&&img.height===1440))){img.close();throw Error('Unexpected stack size '+id+' '+img.width+'x'+img.height)}
-   t.image=img;t.needsUpdate=true;e.loaded=performance.now();redraw();return true
+ }).then(async blob=>{
+   const result=await decodeField(blob,controller.signal,false);
+   if(!result)return;
+   if(detail.get(id)!==e){disposeField(result);return}
+   e.t=result.color;e.depth=result.depth;e.t.name=t.name;
+   for(const u of e.bindings)if(u.stack.value===t)bindSheet(u,e);
+   t.dispose();e.loaded=performance.now();redraw();return true
  }).catch(err=>{
    if(detail.get(id)!==e)return;
    retry.set(id,performance.now()+10000);release(id,e);console.warn(err);redraw()
  });
  return e
 }
+// One 2K camera for the whole renderer. The compact multi-view depth
+// sheet stays bound to recover disocclusions and cover camera changes.
+let job,current,rowCache,ownerPanes,selectedId,selection=-1,nextTry=0;
+const azimuth=[-55,0,45,90,145],elevation=[-60,-26,0,26,60];
+const nearest=(a,v)=>a.reduce((i,n,j)=>Math.abs(v-n)<Math.abs(v-a[i])?j:i,0);
+function frameFromRow(buffer,col){
+ const v=new DataView(buffer);
+ for(let i=0,at=0;i<5;i++){
+   if(v.getUint32(at)!==0x52494646||v.getUint32(at+8)!==0x57454250)throw Error('Invalid camera file');
+   const end=at+8+v.getUint32(at+4,true);
+   if(end>buffer.byteLength)throw Error('Incomplete camera');
+   if(i===col)return new Blob([new Uint8Array(buffer,at,end-at)],{type:'image/webp'});
+   at=end
+ }
+ throw Error('Unknown camera')
+}
+function cancelJob(){
+ if(job){job.controller.abort();job=null}
+}
+function dropCamera(){
+ if(ownerPanes)for(const p of ownerPanes){
+   const u=p.material.uniforms;
+   u.activeView.value.z=0;u.hero.value=u.depthMap.value=null
+ }
+ if(current){
+   current.color.dispose();current.color.image?.close?.();
+   current.depth?.dispose();current=null
+ }
+}
+function clearHigh(){
+ cancelJob();dropCamera();selectedId=ownerPanes=rowCache=null;nextTry=0
+}
+// Keep just one readback context warm for a street of windows.
+// Remove obsolete queued bitmaps immediately. Discard stale results
+// from the active worker job at the abort check in decodeField.
+const work=[];
+let encoder,encoding=false;
+function pump(){
+ if(encoding||!work.length)return;
+ const {image,signal,abort,resolve,reject}=work.shift();
+ signal.removeEventListener('abort',abort);
+ encoding=true;
+ function finish(data){
+   if(data.error){encoder?.terminate();encoder=null;reject(Error(data.error))}
+   else resolve(data);
+   encoding=false;pump()
+ }
+ try{
+   encoder??=new Worker('city/compress.js?v=31');
+   encoder.onmessage=e=>finish(e.data);
+   encoder.onerror=e=>finish({error:e.message||'Encoder failed'});
+   encoder.postMessage({image},[image])
+ }catch(e){
+   image.close();finish({error:e.message})
+ }
+}
+function transcode(image,signal){
+ return new Promise((resolve,reject)=>{
+   const item={image,signal,resolve,reject,abort:()=>{
+     work.splice(work.indexOf(item),1);
+     image.close();reject(Error('Cancelled'))
+   }};
+   signal.addEventListener('abort',item.abort,{once:true});
+   work.push(item);pump()
+ })
+}
+let noCompression=false;
+async function loadCamera(task){
+ const {id,row,col,controller:{signal}}=task;
+ const url='art/fields/'+id+'-'+row+'.pack?v=31';
+ let blob;
+ if(rowCache?.url===url)blob=frameFromRow(rowCache.data,col);
+ else{
+   const offsets=typeof cameraFiles!=='undefined'&&cameraFiles[id]?.rows[row];
+   const start=offsets?offsets.slice(0,col).reduce((a,b)=>a+b,0):0;
+   const headers=offsets?{Range:'bytes='+start+'-'+(start+offsets[col]-1)}:{};
+   const r=await fetch(url,{signal,headers});
+   if(!r.ok)throw Error('Camera HTTP '+r.status);
+   const data=await r.arrayBuffer();
+   if(signal.aborted)return;
+   if(r.status===206){
+     if(data.byteLength!==offsets[col])throw Error('Incomplete camera response');
+     blob=frameFromRow(data,0)
+   }else{
+     rowCache={url,data};blob=frameFromRow(data,col)
+   }
+ }
+ const result=await decodeField(blob,signal,true);
+ if(!result)return;
+ if(signal.aborted){disposeField(result);return}
+ const {color,depth}=result;
+ dropCamera();
+ current={id,row,col,color,depth,angles:[azimuth[col],elevation[row]],loaded:performance.now()};
+ redraw()
+}
+function bindSheet(u,e){
+ u.stack.value=e.t;u.sheetDepth.value=e.depth||null;u.splitSheet.value=+!!e.depth
+}
+function disposeField({color,depth}){
+ color.dispose();color.image?.close?.();depth?.dispose()
+}
+function compressionAvailable(){
+ return !noCompression&&typeof Worker!=='undefined'&&renderer.extensions?.has('WEBGL_compressed_texture_s3tc_srgb')
+}
+async function decodeField(blob,signal,high){
+ const decode=()=>createImageBitmap(blob,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'});
+ let image=await decode();
+ if(signal.aborted){image.close();return}
+ const {width,height}=image;
+ const valid=high?width===2048&&height===1152:
+   (width===1280&&height===720)||(width===2560&&height===1440);
+ if(!valid){image.close();throw Error('Invalid depth field dimensions')}
+ let color,depth;
+ if(compressionAvailable()){
+   try{
+     const data=await transcode(image,signal);
+     if(signal.aborted)return;
+     color=compact(new T.CompressedTexture([{data:data.blocks,width,height}],width,height,T.RGB_S3TC_DXT1_Format));
+     depth=new T.DataTexture(data.depth,width,height,T.RedFormat);
+     depth.minFilter=depth.magFilter=T.LinearFilter;depth.needsUpdate=true
+   }catch(e){
+     if(signal.aborted)return;
+     noCompression=true;console.warn('Using RGBA8 for camera colour and depth',e);
+     image=await decode()
+   }
+ }
+ if(!color){
+   if(signal.aborted){image.close();return}
+   color=compact(new T.Texture(image));color.flipY=false
+ }
+ color.needsUpdate=true;
+ return {color,depth}
+}
+function highView(id,yaw,pitch,panes,distance=0){
+ selection=tick;
+ if(selectedId!==id){clearHigh();selectedId=id;ownerPanes=panes}
+ // Once the second wall is exposed, prefer the diagonal camera.
+ // A straight-on orthographic capture has no samples for that wall.
+ const diagonal=(job||current)?.col===2;
+ const target=yaw>(diagonal?8:13)&&yaw<(diagonal?82:77)?45:yaw;
+ let col=nearest(azimuth,target),row=nearest(elevation,pitch);
+ // Hysteresis of two degrees near each capture boundary.
+ const old=job||current;
+ if(old){
+   if(Math.abs(target-azimuth[old.col])<Math.abs(target-azimuth[col])+4)col=old.col;
+   if(Math.abs(pitch-elevation[old.row])<Math.abs(pitch-elevation[row])+4)row=old.row
+ }
+ const matches=o=>o&&o.row===row&&o.col===col;
+ if(job&&!matches(job))cancelJob();
+ if(!job&&!matches(current)&&performance.now()>=nextTry){
+   const task=job={id,row,col,controller:new AbortController()};
+   task.ready=loadCamera(task).catch(e=>{
+     if(!task.controller.signal.aborted){nextTry=performance.now()+4500;console.warn(e)}
+   }).finally(()=>{if(job===task)job=null})
+ }
+ if(current){
+   const blend=settings.playing?Math.min(1,(performance.now()-current.loaded)/170):1;
+   const fade=Math.min(1,Math.max(0,(25-distance)/6));
+   for(const p of panes){
+     const u=p.material.uniforms;
+     u.hero.value=current.color;u.depthMap.value=current.depth||null;
+     u.activeView.value.set(...current.angles,blend*fade,+!!current.depth)
+   }
+ }
+ return job?.ready
+}
+
 function stats(){
  let bytes=0,ready=0;
- for(const {t} of detail.values())if(t.image){bytes+=textureBytes(t);ready++}
- return {bytes,ready,limit,pending:detail.size-ready,shared:textureBytes(district)}
+ for(const {t,depth} of detail.values())if(t.image){bytes+=textureBytes(t)+textureBytes(depth);ready++}
+ const hdBytes=textureBytes(current?.color)+textureBytes(current?.depth);
+ return {bytes:bytes+hdBytes,compactBytes:bytes,bc1:!!compressionAvailable(),ready,limit,pending:detail.size-ready,shared:textureBytes(district),
+   hdBytes,hd:current?1:0,hdId:current?.id,hdAngle:current?.angles,loading:!!job}
 }
 function windowPane(pane,room,isolated=false){
  const u=pane.material.uniforms,id=room.id;
@@ -382,7 +523,7 @@ function windowPane(pane,room,isolated=false){
  u.coarseMix.value=0;
  u.distant.value=null;
  if(entry&&entry.tick===tick&&(isolated||entry.t.image)){
-   entry.bindings.add(u);u.stack.value=entry.t;u.region.value.set(0,0,1,1);
+   entry.bindings.add(u);bindSheet(u,entry);u.region.value.set(0,0,1,1);
    if(!isolated&&district?.image){
      // Blend only during the handoff. Both samplers reuse resident textures.
      const elapsed=settings.playing?(performance.now()-entry.loaded)/240:1;
@@ -391,7 +532,7 @@ function windowPane(pane,room,isolated=false){
      if(f<1)u.distant.value=district
    }
  }else{
-   u.stack.value=atlas();u.region.value.copy(u.districtCell.value)
+   u.sheetDepth.value=null;u.splitSheet.value=0;u.stack.value=atlas();u.region.value.copy(u.districtCell.value)
  }
  const panel=displays[id];
  if(panel){
@@ -399,63 +540,21 @@ function windowPane(pane,room,isolated=false){
    u.device.value.set(x,y-2,z,width);
    u.deviceInfo.value.set(Math.sin(yaw),Math.cos(yaw),room.screenOff?0:type,clock2+id*1.76)
  }
+ u.daylight.value=settings.day||0;
+ 
+ if(!isolated&&entry?.tick===tick&&room.g&&room.distance<25&&selection!==tick){
+   const dx=cam.position.x-room.x,dz=cam.position.z-room.z,c=Math.cos(room.a),s=Math.sin(room.a);
+   const yaw=Math.atan2(dx*c-dz*s,dx*s+dz*c)*180/Math.PI;
+   const pitch=Math.atan2(cam.position.y-room.y-2,Math.hypot(dx,dz))*180/Math.PI;
+   if(yaw>=-82&&yaw<=172)highView(id,yaw,pitch,room.panes,room.distance)
+ }
  u.lum.value=settings.lights&&room.power!=='off'?1:.19;
  u.reveal.value=settings.layers??0;
  return entry?.ready
 }
-const axis=new V(),v=new V(),qc=new THREE.Quaternion(),rot=new THREE.Matrix4(),up=new V(0,1,0),m=new THREE.Matrix4();
-function set(pane,tex,camera,lum,depth){
- const u=pane.material.uniforms,k=u.kind.value;
- u.atlas.value=tex;u.lum.value=lum;u.debugDepth.value=+depth;
- if(k===2){
-   pane.lookAt(camera.position);pane.getWorldPosition(axis);
-   v.subVectors(camera.position,axis).normalize();
-   let i=(Math.round(Math.atan2(v.x,v.z)*12/Math.PI)+24)%24,
-    j=Math.min(2,Math.max(0,Math.round((Math.asin(v.y)-.085)/.47)));
-   pane.getWorldQuaternion(qc);
-   const near=frac(Math.atan2(v.x,v.z)*12/Math.PI+24.5)<.5?-1:1;
-   function capture(h,row,loc,rotation){
-     const at=h+row*24;
-     loc.value.set(at%8,Math.floor(at/8));
-     rot.makeRotationFromEuler(new THREE.Euler(-(.085+row*.47),h*Math.PI/12,0,'YXZ')).transpose();
-     rotation.value.setFromMatrix4(rot.multiply(m.makeRotationFromQuaternion(qc)))
-   }
-   capture(i,j,u.primary,u.alignCapture);
-   let dy=(Math.asin(v.y)-.085)/.47-j;
-   if(Math.abs(dy)>.27&&j+Math.sign(dy)>=0&&j+Math.sign(dy)<3)capture(i,j+Math.sign(dy),u.secondary,u.alternate);
-   else capture((i+near+24)%24,j,u.secondary,u.alternate)
- }else{
-   pane.updateWorldMatrix(true,false);v.copy(camera.position).applyMatrix4(m.copy(pane.matrixWorld).invert());
-   const lim=f=>Math.min(4,Math.max(0,Math.round(f+2)));
-   const y=v.y*4*11/Math.max(.2,v.z);
-   const x=v.x*pane.scale.x*11/(7.7*Math.max(.2,v.z)),a=lim(x),b=y< -1.25?0:y<.25?1:y<2.25?2:y<5.75?3:4;
-   u.primary.value.set(5*k+a,b);
-   const c=a===0?1:a===4?3:a+(x+2<a?-1:1);
-   u.secondary.value.set(5*k+c,b)
- }
-}
-const queue=[],cache=new Map();let pending=0;
-function pump(){
- while(queue.length&&pending<3){
-  let q=queue.shift();pending++;
-  fetch('city/views/'+q.id+'.webp?v=4').then(r=>{if(!r.ok)throw Error('capture '+q.id);return r.blob()})
-   .then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})).then(img=>{
-    const t=new THREE.Texture(img);
-    t.generateMipmaps=t.flipY=false;t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;
-    q.tex=t;redraw()
-   }).catch(e=>{console.warn(e);q.failed=true}).finally(()=>{pending--;pump()})
- }
-}
-function fetchField(id,tick){
- let a=cache.get(id);
- if(!a){a={id};cache.set(id,a);queue.push(a);pump()}
- a.touch=tick;return a.tex
-}
 function trim(tick){
  for(const [id,e] of detail)if(e.tick!==tick)release(id,e);
- for(let [id,a] of cache)if(a.tex&&a.touch+16<tick){
-   a.tex.dispose();a.tex.image.close();cache.delete(id)
- }
+ if(selection!==tick)clearHigh()
 }
-return {make,set,fetchField,trim,windowPane,atlas,stackGLSL,stats}
+return {make,trim,windowPane,atlas,stackGLSL,stats,highView,frameFromRow}
 })();

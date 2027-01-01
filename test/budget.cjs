@@ -16,33 +16,27 @@ global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
 const assert=require('node:assert/strict');
 const run=k=>vm.runInThisContext(fs.readFileSync(k+'.js','utf8'),{filename:k});
-for(const k of ['catalog','cast','panels','city/sizes','city/sets','city/core','city/cost','city/interiors','city/displays','city/rgbd'])run(k);
-const el=document.createElement;
-document.createElement=k=>k==='canvas'?el(k):({...el(k),add(){},querySelector:node});
-document.getElementById('rooms').add=document.getElementById('pieces').add=()=>{};
-document.getElementById('layers').value='3';
+for(const k of ['catalog','city/sizes','city/core','city/cost','city/interiors','city/displays','city/rgbd'])run(k);
 (async()=>{
- let min=Infinity,max=0,cheaper=0;
- for(let id=0;id<50;id++){
-   location.search='?scene='+(id+1);
-   const cards=[];
-   document.getElementById('grid').append=c=>{
-     const els={};c.querySelector=k=>els[k]??=node();cards.push(c)
-   };
-   await run('city/compare');
-   assert.equal(Fields.stats().shared,0);
-   assert.equal(Fields.stats().ready,1);
-   const [photo,mesh,panels]=cards.map(c=>parseFloat(c.querySelector('output').textContent));
-   assert.equal(photo,3.52);
-   assert(Number.isFinite(mesh)&&mesh>0&&photo<panels);
-   if(photo<mesh)cheaper++;else console.log("Smaller mesh",id,mesh);
-   if(!id)console.log('Cafe MiB',{photo,mesh,panels});
-   min=Math.min(mesh,min);max=Math.max(mesh,max);
-   Fields.trim(++tick)
- }
- assert.equal(cheaper,50);
- console.log(cheaper,"rooms save memory");
- console.log('50 compare rooms passed. 3D MiB',min,max);
+ const room=places[6],pair=[Fields.make(0),Fields.make(1)];
+ const visitAngle=async a=>{
+   tick++;
+   for(const p of pair)await Fields.windowPane(p,room,true);
+   await Fields.highView(6,a,0,pair);
+   Fields.highView(6,a,0,pair);
+   Fields.trim(tick);
+   const u=pair.map(p=>p.material.uniforms);
+   assert(u[0].hero.value&&u[0].hero.value===u[1].hero.value);
+   assert.equal(Fields.stats().hdBytes,9437184);
+   assert.equal(Fields.stats().bytes,13123584);
+   return u[0].activeView.value.x
+ };
+ assert.equal(await visitAngle(0),0);
+ assert.equal(await visitAngle(15),45);
+ assert.equal(await visitAngle(90),90);
+ Fields.trim(++tick);assert.equal(Fields.stats().bytes,0);
+ assert.equal(pair[0].material.uniforms.hero.value,null);
+ console.log("2K fallback and cleanup passed");
  const panes=places.map(()=>Fields.make(0));
  const visit=(id,distance)=>Fields.windowPane(panes[id],{id,distance});
  let closed=0,disposed=0;
