@@ -1,8 +1,8 @@
 # Parallax City
 
-[Enter the library district](https://tbenitz.github.io/Parallax-Spaces/?scene=7) · [Compare window memory](https://tbenitz.github.io/Parallax-Spaces/compare.html?scene=7) · [Controls and rendering](CITY.md)
+[Enter the library district](https://tbenitz.github.io/Parallax-Spaces/?scene=7) · [Walk the street](https://tbenitz.github.io/Parallax-Spaces/?mode=walk&street=1) · [Compare window memory](https://tbenitz.github.io/Parallax-Spaces/compare.html?scene=7) · [Controls and rendering](CITY.md)
 
-Explore 50 furnished interiors in a 35-block city. The first stop is Oak & Ink Books. Drag the view around the corner, zoom toward the reading area, or take a street walk, drone flight or slow window flyby. Open Scene controls to adjust daylight, lights, screens and performance reporting.
+Explore 50 furnished interiors in a 35-block city. The first stop is Oak & Ink Books. Drag the view around the corner, zoom toward the reading area, or take a street walk, drone flight or slow window flyby. Open Scene controls to adjust daylight, street wetness, lights, screens and performance reporting.
 
 The main branch serves the photo-stack city and its memory inspector. The former 3D, gallery, panel, outdoor and crowd demonstrations remain in [legacy-demos](https://github.com/tbenitz/Parallax-Spaces/tree/legacy-demos).
 

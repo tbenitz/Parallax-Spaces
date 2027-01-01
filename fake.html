@@ -38,6 +38,7 @@
 </dialog>
 <dialog id="toolsDialog"><div class="head"><h2>Scene controls</h2><button data-i="close" aria-label="Close"></button></div>
  <label><span id="skyLabel">Night</span><input type="range" id="day" aria-label="Daylight" value="0" min="0" max="100"></label>
+ <label>Street wetness<input type="range" id="wet" min="0" max="100" value="78"></label>
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
  <label id="peel">Window view <select id="layers"><option value="0">Reconstructed</option><option value="2">Depth</option><option value="1">Camera regions</option></select></label>
  <div id="roomState">
@@ -57,5 +58,5 @@
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
 <script src="vendor/three.min.js"></script><script src="catalog.js?v=31"></script>
 <script src="city/sizes.js"></script><script src="city/core.js?v=31"></script><script src="city/cost.js?v=31"></script><script src="city/displays.js?v=31"></script><script src="city/files.js?v=31"></script><script src="city/rgbd.js?v=31"></script>
-<script src="city/streets.js?v=31"></script><script src="city/life.js?v=31"></script><script src="city/motion.js?v=31"></script><script src="city/tours.js?v=31"></script><script src="city/explore.js?v=31"></script>
+<script src="city/pavement.js?v=32"></script><script src="city/streets.js?v=32"></script><script src="city/life.js?v=31"></script><script src="city/motion.js?v=31"></script><script src="city/grass.js?v=32"></script><script src="city/debris.js?v=32"></script><script src="city/tours.js?v=31"></script><script src="city/explore.js?v=32"></script>
 </body></html>

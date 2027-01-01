@@ -14,7 +14,7 @@ global.Option=class{};global.devicePixelRatio=1;global.innerWidth=1300;global.in
 const node=()=>({style:{},dataset:{},clientWidth:1333,clientHeight:733,append(){},children:[],setAttribute(){},addEventListener(){},remove(){},replaceChildren(){},classList:{toggle(){}},value:'0',hidden:true});let els={mini:createCanvas(360,252),bigMap:createCanvas(980,700)};global.addEventListener=()=>{};
 global.document={querySelector:()=>null,querySelectorAll:()=>[],createElementNS:(s,n)=>new Image(),createElement:k=>k==='canvas'?createCanvas(100,100):node(),addEventListener(){},getElementById:k=>els[k]??=node()};
 THREE.TextureLoader.prototype.load=function(x,done){let t=new THREE.Texture();let a=new Image();a.src=fs.readFileSync(x.split('?')[0]);t.image=a;t.name=x;queueMicrotask(()=>done?.(t));return t};
-for(let k of ['catalog','city/sizes','city/core','city/cost','city/displays','city/rgbd','city/streets','city/life','city/motion','city/tours','city/explore']){
+for(let k of ['catalog','city/sizes','city/core','city/cost','city/displays','city/rgbd','city/pavement','city/streets','city/life','city/motion','city/grass','city/debris','city/tours','city/explore']){
  let src=fs.readFileSync(k+'.js','utf8').replace('resize();\ngo(clamp','globalThis.runTest={places,go,settings,cam,blocked,selectMode,updateCamera};resize();\ngo(clamp');
  vm.runInThisContext(src,{filename:k})
 }
@@ -23,6 +23,15 @@ const {places,go,settings,cam,blocked,selectMode,updateCamera}=runTest;
 if(focusId!==6||places.length!==50)throw Error('City must start at the library with 50 interiors');
 if(places.some(p=>p.s.group==='Home'&&p.y<1))throw Error('Ground-floor residence');
 if(places.filter(p=>p.y>1).length!==12)throw Error('Lost upper floors');
+const pavement=architecture.plaza.uniforms;
+world.traverse(node=>{
+ if(node.isInstancedMesh&&node.material.isMeshLambertMaterial&&!node.geometry.attributes.normal)throw Error("Unlit instance without normals");
+});
+if(!pavement.grain.value?.isDataTexture||!pavement.blocks.value?.isDataTexture)throw Error('Missing surface texture binding');
+for(const wet of [0,1,.78]){
+ els.wet.oninput({target:{value:wet*100}});
+ if(pavement.wet.value!==wet)throw Error('Street wetness mismatch');
+}
 for(const day of [0,.5,1,0]){
  els.day.oninput({target:{value:day*100}});
  if(settings.day!==day||skyDome.material.uniforms.skyDay.value!==day||architecture.skyDay.value!==day)throw Error('Daylight mismatch');

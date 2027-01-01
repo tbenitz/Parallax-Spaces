@@ -192,6 +192,12 @@ function daylight(day){
  world.fog.color.setHex(0x656480).lerp(new T.Color(0xc8d9e8),settings.day);
  redraw()
 }
+$('wet').oninput=e=>{architecture.wet.value=clamp(+e.target.value/100);redraw()};
+$('wet').onchange=()=>{
+ const u=new URL(location.href);
+ u.searchParams.set('wet',architecture.wet.value);
+ history.replaceState(null,'',u)
+};
 $('day').oninput=e=>daylight(+e.target.value/100);
 $('day').onchange=()=>{
  const u=new URL(location.href);
@@ -287,7 +293,7 @@ function render(ms){
  if(settings.playing)clock2+=elapsed*rate;
  architecture.clock.value=clock2;
  architecture.glassTower.uniforms.cityLights.value=+settings.lights;
- Life.update();StreetLife.update();
+ Life.update();StreetLife.update();Verges.update();
  renderer.render(world,cam);dirty=false;
  if(!ready&&!shaderError){ready=true;$('loading').hidden=true}
  if(tick%4===1)map($('mini'),false);
@@ -308,10 +314,17 @@ function render(ms){
  requestAnimationFrame(render)
 }
 if(params.get('stats')==='1'){$('stats').checked=true;$('perf').hidden=false}
+if(params.has('wet')){
+ architecture.wet.value=clamp(+params.get('wet'));
+ $('wet').value=architecture.wet.value*100
+}
 daylight(+params.get('day')||0);
 resize();
 go(clamp(((+params.get('scene')||7)-1)|0,0,49));
 if(modes.includes(params.get('mode')))selectMode(params.get('mode'),true);
+if(mode==='walk'&&params.get('street')==='1'){
+ cam.position.set(10.4,1.74,15.9);yaw=1.76;tilt=-.19;updateCamera(0)
+}
 if(params.get('paused')==='1'){settings.playing=false;togglePause()}
 tip(touring()?'Drag or use WASD to take control':'Choose a tour below or drag to look around',3600);requestAnimationFrame(render)
 })();
