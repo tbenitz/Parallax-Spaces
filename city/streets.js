@@ -23,31 +23,9 @@ const architecture=(()=>{
    const m=picture('city/'+f+'.jpg');m.repeat.set(u,v);
    return new T.MeshLambertMaterial({map:m,color:c})
  };
- const brick=surface('brick_pavement',0x916856,3,2),plaza=surface('concrete_pavement_02',0xbeb8b6,13,13);
- const pavement=picture('city/road.jpg',false);
+ const brick=surface('brick_pavement',0x916856,3,2);
  const skyDay={value:0},clock={value:0};
- const road=new T.ShaderMaterial({
- uniforms:{skyDay,asphalt:{value:pavement}},
- vertexShader:`varying vec3 loc;void main(){vec4 wp=modelMatrix*vec4(position,1.);loc=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
- fragmentShader:`varying vec3 loc;uniform sampler2D asphalt;uniform float skyDay;
- void main(){
- vec2 p=mod(loc.xz,40.)-20.;
- bool side=abs(p.x)<abs(p.y);
- vec2 uv=side?p.xy:p.yx;vec3 tex=texture2D(asphalt,loc.xz/6.).rgb;
- vec3 c=vec3(.105,.11,.148)+tex*.31;
- vec3 rd=normalize(cameraPosition-loc);
- float sheen=pow(1.-abs(rd.y),5.);
- c+=vec3(.16,.19,.31)*sheen*tex*1.8;
- float l=abs(uv.y),w=abs(uv.x);
- if(l>7.&&abs(w-.12)<.045)c=mix(c,vec3(.83,.53,.21),.66);
- if(l>7.&&abs(w-3.94)<.07)c+=.29;
- if(l>5.&&l<6.9&&fract(uv.x*.97)>.53)c+=.42;
- vec2 lamps=abs(mod(uv+vec2(10.,-7.),vec2(20.,13.))-vec2(10.,6.5));
- c+=vec3(.52,.32,.14)*exp(-.13*pow(w-5.,2.)-.047*pow(l-10.,2.));
- c+=vec3(.45,.19,.09)*pow(sheen,.4)*pow(tex.r*1.36,2.)*exp(-.34*pow(w-4.,2.)-.012*pow(l-10.,2.));
- c=mix(c,c*.58+.17+.36*tex,skyDay);
- gl_FragColor=vec4(mix(c,mix(vec3(.395,.39,.5),vec3(.78,.85,.91),skyDay),1.-exp(-.00004*dot(cameraPosition-loc,cameraPosition-loc))),1.);}`.replaceAll('pow(w-5.,2.)','(w-5.)*(w-5.)').replaceAll('pow(w-4.,2.)','(w-4.)*(w-4.)').replaceAll('pow(l-10.,2.)','(l-10.)*(l-10.)')
- });
+ const {road,plaza,wet}=groundSurfaces(skyDay,clock);
  const street=panel(world,road,0,-.011,0,740,740);street.rotation.x=-Math.PI/2;street.renderOrder=7;
  const facades=[],trim=0x29232c,light=0xffce85;
  const glassTower=new T.ShaderMaterial({
@@ -149,7 +127,7 @@ const architecture=(()=>{
   cuboid(staticGroup,plaza,x,.05,z,29.5,.18,29.5);
   for(let j=0;j<4;j++){
     const a=j*Math.PI/2,g=group(staticGroup,x,b.base??.14,z,a);
-    cuboid(g,0x97929a,0,.077-g.position.y,14.8,29.7,.15,.2);
+    cuboid(g,plaza,0,.077-g.position.y,14.8,29.7,.15,.2);
     if(!b.built)continue;
     const sparse=b.sparse;
     let l=sparse&&j%2===1?10:2,r=sparse&&j%2===0?-10:-4.4;
@@ -187,5 +165,5 @@ const architecture=(()=>{
  const shape=sheet.clone(),all=new T.InstancedMesh(shape,glassTower,facades.length),data=[];
  facades.forEach(([m,x,y,z],i)=>{all.setMatrixAt(i,m);data.push(x,y,z)});
  shape.setAttribute('grid',new T.InstancedBufferAttribute(new Float32Array(data),3));world.add(all);all.renderOrder=4;
- return {glassTower,brick,trim,plaza,skyDay,clock}
+ return {glassTower,brick,trim,plaza,skyDay,clock,wet}
 })();

@@ -19,6 +19,12 @@ Select the location name to search 38 street-level businesses and public spaces 
 
 Drag to look around. Scroll to zoom in orbit. On a touchscreen the left thumb control moves while a drag rotates the view. Scene controls contain daylight, room power, screen power where available, diagnostic views and performance statistics.
 
+## Street details
+
+[Walk after rain](https://tbenitz.github.io/Parallax-Spaces/?mode=walk&street=1&wet=.94) or [try a dry afternoon](https://tbenitz.github.io/Parallax-Spaces/?mode=walk&street=1&day=1&wet=0). Use the Street wetness slider to watch water collect along the gutter and in worn tyre tracks. The reflections approximate buildings and lamps from the street grid. Moving vehicles and individual rooms are omitted from reflections to avoid drawing the whole scene twice.
+
+Asphalt repairs, drain grates, oil films, cracks and concrete seams use world coordinates. Small instances add gum, cigarette ends, paper and crushed cans along the sidewalk. Grass blades fade with distance while the soil and tree beds remain visible. These assets are separate from the window memory figures.
+
 ## What a window shows
 
 The offline rasterizer produces an orthographic RGB-D field from one furnished source. Both window rays use the same room coordinates. The fragment shader finds a crossing of a captured surface, blends depth-compatible neighbours and consults a clean background if necessary. The 2K pass refines that crossing in a single selected camera. It rejects incompatible depths so another angle can still fill hidden surfaces. Thin objects, grazing angles, and objects behind other objects can lose detail. The lighting is a real-time approximation over baked shading. It does not simulate full global illumination.
