@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#16181e"><title>Parallax City</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="city/city.css?v=20">
+<meta name="theme-color" content="#16181e"><title>Parallax City</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="city/city.css?v=31">
 </head><body>
 <canvas id="city" aria-label="Interactive city, drag to look around" tabindex="0"></canvas>
 <div id="shade"></div>
 <div id="loading">Opening the city…</div>
 <div id="hud">
 <header>
- <div id="identity"><img src="mark.svg" width="34" height="34" alt=""><strong>Parallax City</strong><button class="dock" id="openLibrary" data-i="grid">Modes</button></div>
+ <div id="identity"><img src="mark.svg" width="34" height="34" alt=""><strong>Parallax City</strong><a class="dock" id="compare" data-i="grid" href="compare.html?scene=7" title="Compare room memory">Compare</a></div>
  <div class="dock" id="where"><button id="prevPlace" title="Previous location" aria-label="Previous location" data-i="left"></button>
- <button id="browse" title="Browse all 70 locations"><span id="pin" data-i="pin"></span><span id="placeName">Night Owl Café</span><span data-i="down"></span></button>
+ <button id="browse" title="Browse all 50 interiors"><span id="pin" data-i="pin"></span><span id="placeName">Oak &amp; Ink Books</span><span data-i="down"></span></button>
  <button id="nextPlace" title="Next location" aria-label="Next location" data-i="right"></button></div>
  <div id="utilities" class="dock">
  <button id="openGuide" data-i="help" title="Controls (?)" aria-label="Controls"></button>
@@ -23,64 +23,39 @@
  <button id="drone" data-i="drone" title="Cinematic flight (5)">Drone</button>
  <button id="swing" data-i="swing" title="Slow down at windows (6)">Slow mo</button>
  <i></i><button id="walk" data-i="walk">Walk</button><button id="fly" data-i="fly">Fly</button><button id="orbit" data-i="orbit">Orbit</button></div>
- <div id="actions" class="dock"><button id="pauseCity" data-i="pause" title="Pause activity" aria-label="Pause activity"></button><button id="light" data-i="light" title="Lighting" aria-label="Lighting" aria-pressed="true"></button><button id="peopleCity" data-i="person" title="People" aria-label="People" aria-pressed="true"></button></div></footer>
+ <div id="actions" class="dock"><button id="pauseCity" data-i="pause" title="Pause activity" aria-label="Pause activity"></button><button id="light" data-i="light" title="Interior lights" aria-label="Interior lights" aria-pressed="true"></button></div></footer>
 <div id="tourLabel" hidden><b></b><span id="sequence"></span><output id="rate"></output></div>
 <div id="hint" role="status"></div>
 <div id="stick"><b></b></div>
 </div>
-<dialog id="library"><div class="head"><h2>Explore Parallax</h2><button data-i="close" aria-label="Close"></button></div>
- <h3>City tours</h3>
- <div class="tourList">
- <button id="startroam" data-i="roam">Free roam<small>Street-level walk</small></button>
- <button id="startdrone" data-i="drone">Drone<small>Above the avenues</small></button>
- <button id="startswing" data-i="swing">Slow mo<small>Window flybys</small></button>
- </div>
- <h3>Scenes &amp; experiments</h3>
- <nav>
- <a id="compare" href="compare.html"><img src="art/0.webp" alt=""><span>Compare rooms<small>Three views &amp; memory</small></span></a>
- <a href="fake.html"><img src="art/12.webp" alt=""><span>Office tower<small>Fake interiors</small></span></a>
- <a href="crowd.html"><img src="art/52.webp" alt=""><span>Crowd benchmark<small>3D vs. depth slices</small></span></a>
- <a href="city.html?scene=53"><img src="art/52.webp" alt=""><span>Live concert<small>400 animated people</small></span></a>
- <a href="compare.html?tab=furniture"><img src="art/world-building/63.webp" alt=""><span>Furniture<small>3D turntable</small></span></a>
- <a id="roomLink" href="room.html"><img src="art/12.webp" alt=""><span>3D rooms<small>Legacy viewer</small></span></a>
- <a href="wall.html"><img src="art/side/6.webp" alt=""><span>Façade<small>Nine windows</small></span></a>
- <a id="galleryLink" href="gallery.html"><img src="art/54.webp" alt=""><span>Original gallery<small>70 illustrated scenes</small></span></a>
- <button id="renderLink" data-i="tune">Rendering &amp; activity</button>
- </nav></dialog>
 <dialog id="placesDialog"><div class="head"><h2>Explore the city</h2><button data-i="close" aria-label="Close"></button></div>
- <input id="searchCity" type="search" placeholder="Search 70 places or activities" aria-label="Find locations">
- <div id="filterCity"><button aria-pressed="true">All</button><button>Indoors</button><button>Outdoors</button></div><div id="results"></div>
+ <input id="searchCity" type="search" placeholder="Search 50 interiors" aria-label="Find locations">
+ <div id="filterCity"><button aria-pressed="true">All</button><button>Street level</button><button>Upper floors</button></div><div id="results"></div>
 </dialog>
 <dialog id="mapDialog"><div class="head"><h2>City map</h2><button data-i="close" aria-label="Close"></button></div>
  <canvas id="bigMap" width="980" height="700" aria-label="Click a location to visit"></canvas>
- <div class="legend"><b>Indoor</b><b>Outdoor</b><span id="placeTip">Pick a location</span></div>
+ <div class="legend"><b>Street level</b><b>Upper floors</b><span id="placeTip">Pick a location</span></div>
 </dialog>
 <dialog id="toolsDialog"><div class="head"><h2>Scene controls</h2><button data-i="close" aria-label="Close"></button></div>
- <label id="activityLine">Activity<select id="activity"></select></label>
- <label id="outdoorQuality" hidden>Outdoor detail<select id="quality"><option value="auto">Adaptive 3D</option><option value="field">Baked views</option><option value="mesh">Close-up models</option><option value="depth">Show depth</option></select></label>
+ <label><span id="skyLabel">Night</span><input type="range" id="day" aria-label="Daylight" value="0" min="0" max="100"></label>
  <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
  <label id="peel">Window view <select id="layers"><option value="0">Reconstructed</option><option value="2">Depth</option><option value="1">Camera regions</option></select></label>
  <div id="roomState">
  <label id="deviceLine"><span id="deviceLabel">Screen</span><select id="devicePower"><option value="on">On</option><option value="off">Off</option></select></label>
  <label id="powerLine">Room lights<select id="statepower"><option value="on">On</option><option value="off">Off</option></select></label>
 </div>
- <div id="concertSettings" hidden>
- <label>Spectators<select id="guests"><option>100</option><option>200</option><option selected>400</option></select></label>
- <label>Crowd detail<select id="bodyDetail"><option value="slices">Depth slices</option><option value="lite">Economy 3D</option><option value="full" selected>Full 3D</option></select></label>
- </div>
  <label>Resolution<select id="resolution"><option value="0">Automatic</option><option value=".55">Economy</option><option value="1">High</option></select></label>
  <label><span>Performance display</span><input type="checkbox" id="stats"></label>
  <p id="summary"></p>
- <div class="links"><a href="gallery.html">Gallery</a><a href="room.html" id="solo">Legacy 3D viewer</a><a href="wall.html">Façade</a></div>
 </dialog>
 <dialog id="guide"><div class="head"><h2>Explore at your pace</h2><button data-i="close" aria-label="Close"></button></div>
- <p>Drag to look around. Use the scroll wheel to zoom or move. Tap the location name to jump to any room or outdoor space.</p>
+ <p>Drag to look around. Use the scroll wheel to zoom or move. Tap the location name to jump to any room.</p>
  <dl><dt>Move</dt><dd>W A S D · arrows</dd><dt>Rise / descend in flight</dt><dd>E / Q</dd><dt>Move faster</dt><dd>Shift</dd><dt>Walk / fly / orbit</dt><dd>1 / 2 / 3</dd><dt>Free roam / drone / slow mo</dt><dd>4 / 5 / 6</dd><dt>Previous / next</dt><dd>[ / ]</dd><dt>Map</dt><dd>M</dd><dt>Pause motion</dt><dd>Space</dd><dt>Hide controls</dt><dd>H</dd><dt>Fullscreen</dt><dd>F</dd></dl>
  <p>On touchscreens use the left stick to travel and drag anywhere else to turn. In flight, aim up or down to climb or descend.</p>
 </dialog>
 <output id="perf" hidden></output>
 <script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
-<script src="vendor/three.min.js"></script><script src="catalog.js"></script><script src="cast.js?v=5"></script><script src="scene.js?v=5"></script>
-<script src="city/sizes.js"></script><script src="city/sets.js?v=5"></script><script src="city/core.js?v=28"></script><script src="city/cost.js?v=29"></script><script src="city/displays.js?v=29"></script><script src="city/rgbd.js?v=29"></script>
-<script src="city/streets.js?v=27"></script><script src="vendor/GLTFLoader.js"></script><script src="city/crowd.js?v=15"></script><script src="city/performers.js?v=23"></script><script src="city/life.js?v=29"></script><script src="city/motion.js?v=5"></script><script src="city/tours.js?v=23"></script><script src="city/explore.js?v=29"></script>
+<script src="vendor/three.min.js"></script><script src="catalog.js?v=31"></script>
+<script src="city/sizes.js"></script><script src="city/core.js?v=31"></script><script src="city/cost.js?v=31"></script><script src="city/displays.js?v=31"></script><script src="city/files.js?v=31"></script><script src="city/rgbd.js?v=31"></script>
+<script src="city/streets.js?v=31"></script><script src="city/life.js?v=31"></script><script src="city/motion.js?v=31"></script><script src="city/tours.js?v=31"></script><script src="city/explore.js?v=31"></script>
 </body></html>

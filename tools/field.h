@@ -1,11 +1,11 @@
 // Offline pass only. Sample all the photographs from one furnished set.
 // Every orthographic capture measures depth along its own optical axis.
-const int N=640,SS=3;
+const int N=640;
 vector<uint8_t> sheet(1280*720*4,255),materials(4*N*N*3);
 ifstream matfile(string("tmp/")+argv[1]+".rgb",ios::binary);
 matfile.read((char*)materials.data(),materials.size());
 if(!matfile)return 2;
-float crop=1.f;
+const float crop=1.f;
 auto encode=[](float d){return clamp(int(round(d*254/11)),1,254);};
 // Bake soft contact shadows from the actual furniture silhouettes.
 const int SW=400,SH=280;
@@ -28,15 +28,15 @@ for(int axis:{1,SW}){
 }
 #pragma omp parallel for schedule(dynamic)
 for(int k=0;k<33;k++){
- // Fixed 1280 x 720 sheet. Trade steep-angle resolution for eight
- // unobstructed RGB-D views. Every boundary aligns to the 8:1 district LOD.
+ // Author the high-resolution view once. Derive the smaller
+ // 1280x720 coverage sheet from the same pixels.
  bool clean=k>=25;
  int col=k%5,row=k/5;
  bool steep=row==0||row==4;
  int w=clean?320:steep?128:256,h=clean?120:steep?80:row==2?144:128;
  int left=clean?((k-25)%4)*w:steep?(col+(row==4?5:0))*w:col*w;
  int top=clean?480+(k-25)/4*h:steep?400:row==1?0:row==2?128:272;
- int W=w*SS,H=h*SS;
+ int W=clean?w*3:2048,H=clean?h*3:1152;
  float yaw=(clean?45+90*((k-25)%4):col==0?-55:col==4?145:(col-1)*45)*M_PI/180;
  float el=(clean?(k<29?-32:32):row==0?-60:row==4?60:(row-2)*26)*M_PI/180;
  float sn=sin(yaw),cs=cos(yaw),s=sin(el),c=cos(el);

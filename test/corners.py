@@ -106,7 +106,7 @@ for far in (False,True):
     print('district' if far else 'near',total,'pixels',recovered,'background hits',failed,'unresolved')
     assert recovered>0 and failed==0
 
-# The depth debug colors are constant. Only visible screen pixels can change.
+# Test moving screen pixels separately from weaker reflected light.
 uniform('region',0,0,1,1)
 for room,kind,device,yaw in [(12,1,(0,-.18,-2.55,2.46),0),(18,2,(.1,-.945,.44,.56),-.28)]:
     from math import sin,cos
@@ -125,4 +125,6 @@ for room,kind,device,yaw in [(12,1,(0,-.18,-2.55,2.46),0),(18,2,(.1,-.945,.44,.5
         a,b=frame(1,kind),frame(8,kind)
         changed=sum(a[i:i+3]!=b[i:i+3] for i in range(0,len(a),4))
         print(room,angle,changed,'animated pixels')
-        assert 3<changed<5000 and frame(1,0)==frame(8,0)
+        assert changed>3 and frame(1,0)==frame(8,0)
+        strong=sum(max(abs(a[i+j]-b[i+j]) for j in range(3))>35 for i in range(0,len(a),4))
+        assert 0<strong<5000, (room,angle,strong)

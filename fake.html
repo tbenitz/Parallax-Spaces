@@ -1,264 +1,61 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Office district — fake interiors</title>
-<style>
-  html,body{margin:0;height:100%;background:#0e1116;color:#e8e4dc;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
-  canvas{display:block;width:100%;height:100%}
-  #hud{position:fixed;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;pointer-events:none}
-  #hud b{font-size:15px}
-  #hud span{opacity:.7}
-  #rooms{position:fixed;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto;max-width:70%}
-  #rooms button{background:#1a1e26;color:#e8e4dc;border:1px solid #2c3340;border-radius:8px;padding:8px 12px;cursor:pointer}
-  #rooms button.on{background:#d8b36a;color:#1a1408;border-color:#d8b36a}
-  #hint{position:fixed;right:16px;bottom:18px;opacity:.55;pointer-events:none}
-</style>
-</head>
-<body>
-<canvas id="c"></canvas>
-<div id="hud"><div><b>Office district</b><br><span id="name">Every window is a room</span></div></div>
-<div id="rooms"></div>
-<div id="hint">Drag to look · W A S D to walk the sidewalk</div>
-<script src="vendor/three.min.js"></script>
-<script>
-const photos = [
-  { id:'office', name:'Private office', src:'fake/rooms/office.jpg' },
-  { id:'open', name:'Open plan', src:'fake/rooms/openplan.jpg' },
-  { id:'conf', name:'Conference', src:'fake/rooms/conference.jpg' },
-  { id:'exec', name:'Executive', src:'fake/rooms/executive.jpg' },
-  { id:'kitchen', name:'Pantry', src:'fake/rooms/kitchen.jpg' }
-];
-
-const vert = `
-varying vec3 vLocal;
-varying vec3 vCam;
-void main(){
-  vLocal = position;
-  vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-const frag = `
-precision highp float;
-uniform sampler2D roomMap;
-uniform vec2 winSize;
-uniform float roomDepth;
-varying vec3 vLocal;
-varying vec3 vCam;
-
-vec3 sampleRoom(vec2 uv){
-  return texture2D(roomMap, clamp(uv, 0.001, 0.999)).rgb;
-}
-
-void main(){
-  vec3 ro = vCam;
-  vec3 rd = normalize(vLocal - vCam);
-  float hx = winSize.x * 0.5;
-  float hy = winSize.y * 0.5;
-  float best = 1e9;
-  vec3 color = sampleRoom(vec2(0.5));
-
-  if (rd.z < -1e-4) {
-    float tb = (-roomDepth - ro.z) / rd.z;
-    vec3 hb = ro + rd * tb;
-    if (tb > 0.001 && abs(hb.x) <= hx && abs(hb.y) <= hy) {
-      best = tb;
-      color = sampleRoom(vec2(hb.x / winSize.x + 0.5, hb.y / winSize.y + 0.5));
-    }
-    if (rd.y < 0.0) {
-      float t = (-hy - ro.y) / rd.y;
-      vec3 h = ro + rd * t;
-      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.x) <= hx) {
-        best = t;
-        color = sampleRoom(vec2(h.x / winSize.x + 0.5, 0.06 + (-h.z / roomDepth) * 0.28));
-      }
-    }
-    if (rd.y > 0.0) {
-      float t = (hy - ro.y) / rd.y;
-      vec3 h = ro + rd * t;
-      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.x) <= hx) {
-        best = t;
-        color = sampleRoom(vec2(h.x / winSize.x + 0.5, 0.94 - (-h.z / roomDepth) * 0.08));
-      }
-    }
-    if (rd.x < 0.0) {
-      float t = (-hx - ro.x) / rd.x;
-      vec3 h = ro + rd * t;
-      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.y) <= hy) {
-        best = t;
-        color = sampleRoom(vec2(0.04 + (-h.z / roomDepth) * 0.18, h.y / winSize.y + 0.5));
-      }
-    }
-    if (rd.x > 0.0) {
-      float t = (hx - ro.x) / rd.x;
-      vec3 h = ro + rd * t;
-      if (t > 0.001 && t < best && h.z < -0.04 && h.z > -roomDepth && abs(h.y) <= hy) {
-        best = t;
-        color = sampleRoom(vec2(0.96 - (-h.z / roomDepth) * 0.18, h.y / winSize.y + 0.5));
-      }
-    }
-  }
-  color *= mix(1.0, 0.78, clamp(best / (roomDepth + 3.0), 0.0, 1.0));
-  gl_FragColor = vec4(color, 1.0);
-}`;
-
-const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8fb4d4);
-scene.fog = new THREE.FogExp2(0xb7c9d8, 0.0045);
-const camera = new THREE.PerspectiveCamera(58, 1, 0.08, 500);
-let pos = new THREE.Vector3(0, 1.62, 6);
-let yaw = 0, pitch = 0;
-camera.rotation.order = 'YXZ';
-
-scene.add(new THREE.HemisphereLight(0xd7e8f8, 0x8a8174, 1.2));
-const sun = new THREE.DirectionalLight(0xfff4e0, 1.4);
-sun.position.set(-30, 40, 10);
-scene.add(sun);
-
-const loader = new THREE.TextureLoader();
-function photo(url) {
-  const map = loader.load(url);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  return map;
-}
-const maps = photos.map(p => photo(p.src));
-
-const facadeMat = new THREE.MeshStandardMaterial({ color: 0x2c333c, roughness: 0.5, metalness: 0.4 });
-const frameMat = new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.4, metalness: 0.5 });
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x5c6168, roughness: 0.9 });
-const walkMat = new THREE.MeshStandardMaterial({ color: 0xb7b2a8, roughness: 0.85 });
-
-const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 220), roadMat);
-road.rotation.x = -Math.PI / 2;
-scene.add(road);
-const leftWalk = new THREE.Mesh(new THREE.PlaneGeometry(5, 220), walkMat);
-leftWalk.rotation.x = -Math.PI / 2; leftWalk.position.set(-9.5, 0.02, 0);
-scene.add(leftWalk);
-const rightWalk = new THREE.Mesh(new THREE.PlaneGeometry(5, 220), walkMat);
-rightWalk.rotation.x = -Math.PI / 2; rightWalk.position.set(9.5, 0.02, 0);
-scene.add(rightWalk);
-
-const buildings = [];
-const panes = [];
-let nextPhoto = 0;
-
-function addBuilding(x, z, floors, cols, face) {
-  const floorH = 3.4, winW = 2.6, winH = 2.2, gapX = 0.55, gapY = 1.2;
-  const width = cols * (winW + gapX) + 1.2;
-  const height = floors * floorH + 1.4;
-  const b = new THREE.Mesh(new THREE.BoxGeometry(width, height, 16), facadeMat);
-  b.position.set(x, height / 2, z);
-  scene.add(b);
-  const faceX = x + (face < 0 ? -width / 2 - 0.02 : width / 2 + 0.02);
-  const rotY = face < 0 ? Math.PI / 2 : -Math.PI / 2;
-  for (let f = 0; f < floors; f++) {
-    for (let c = 0; c < cols; c++) {
-      const y = 1.7 + f * floorH;
-      const zWin = z - width / 2 + 0.9 + c * (winW + gapX) + winW / 2;
-      const photoIndex = nextPhoto % photos.length;
-      nextPhoto++;
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          roomMap: { value: maps[photoIndex] },
-          winSize: { value: new THREE.Vector2(winW, winH) },
-          roomDepth: { value: 6.5 }
-        },
-        vertexShader: vert,
-        fragmentShader: frag
-      });
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), mat);
-      pane.position.set(faceX, y, zWin);
-      pane.rotation.y = rotY;
-      scene.add(pane);
-      panes.push({ pane, photoIndex, y, z: zWin, x: faceX });
-      const frame = (sx, sy, ox, oy) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.05), frameMat);
-        m.position.set(faceX, y + oy, zWin + ox);
-        scene.add(m);
-      };
-      frame(0.05, winH + 0.08, -winW / 2, 0);
-      frame(0.05, winH + 0.08, winW / 2, 0);
-      frame(winW + 0.08, 0.05, 0, winH / 2);
-      frame(winW + 0.08, 0.05, 0, -winH / 2);
-    }
-  }
-  buildings.push({ x, z, width, face });
-}
-
-const blockZ = [-36, -12, 12, 36];
-for (const z of blockZ) {
-  addBuilding(-18, z, 5, 4, 1);
-  addBuilding(18, z, 5, 4, -1);
-}
-
-const bar = document.getElementById('rooms');
-const nameEl = document.getElementById('name');
-for (let i = 0; i < photos.length; i++) {
-  const p = photos[i];
-  const b = document.createElement('button');
-  b.textContent = p.name;
-  b.onclick = () => {
-    const target = panes.find(w => w.photoIndex === i && w.y < 2.5);
-    if (!target) return;
-    pos.set(target.x > 0 ? target.x - 4.2 : target.x + 4.2, 1.62, target.z);
-    yaw = target.x > 0 ? Math.PI / 2 : -Math.PI / 2;
-    pitch = 0;
-    nameEl.textContent = p.name;
-    for (const n of bar.children) n.classList.toggle('on', n === b);
-  };
-  bar.appendChild(b);
-}
-
-const keys = new Set();
-addEventListener('keydown', e => keys.add(e.code));
-addEventListener('keyup', e => keys.delete(e.code));
-let dragging = false, lx = 0, ly = 0;
-canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
-addEventListener('pointerup', () => dragging = false);
-canvas.addEventListener('pointermove', e => {
-  if (!dragging) return;
-  yaw -= (e.clientX - lx) * 0.004;
-  pitch = Math.max(-0.5, Math.min(0.6, pitch - (e.clientY - ly) * 0.003));
-  lx = e.clientX; ly = e.clientY;
-});
-
-function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize);
-resize();
-
-function tick() {
-  const speed = keys.has('ShiftLeft') ? 0.22 : 0.11;
-  const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-  if (keys.has('KeyW') || keys.has('ArrowUp')) pos.addScaledVector(fwd, speed);
-  if (keys.has('KeyS') || keys.has('ArrowDown')) pos.addScaledVector(fwd, -speed);
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) pos.addScaledVector(right, -speed);
-  if (keys.has('KeyD') || keys.has('ArrowRight')) pos.addScaledVector(right, speed);
-  pos.x = Math.min(11, Math.max(-11, pos.x));
-  pos.z = Math.min(90, Math.max(-90, pos.z));
-  pos.y = 1.62;
-  camera.position.copy(pos);
-  camera.rotation.y = yaw;
-  camera.rotation.x = pitch;
-  renderer.render(scene, camera);
-  requestAnimationFrame(tick);
-}
-tick();
-</script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16181e"><title>Parallax City</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="city/city.css?v=31">
+</head><body>
+<canvas id="city" aria-label="Interactive city, drag to look around" tabindex="0"></canvas>
+<div id="shade"></div>
+<div id="loading">Opening the city…</div>
+<div id="hud">
+<header>
+ <div id="identity"><img src="mark.svg" width="34" height="34" alt=""><strong>Parallax City</strong><a class="dock" id="compare" data-i="grid" href="compare.html?scene=7" title="Compare room memory">Compare</a></div>
+ <div class="dock" id="where"><button id="prevPlace" title="Previous location" aria-label="Previous location" data-i="left"></button>
+ <button id="browse" title="Browse all 50 interiors"><span id="pin" data-i="pin"></span><span id="placeName">Oak &amp; Ink Books</span><span data-i="down"></span></button>
+ <button id="nextPlace" title="Next location" aria-label="Next location" data-i="right"></button></div>
+ <div id="utilities" class="dock">
+ <button id="openGuide" data-i="help" title="Controls (?)" aria-label="Controls"></button>
+ <button id="openTools" data-i="tune" title="Scene controls" aria-label="Scene controls"></button>
+ <button id="fullCity" data-i="full" title="Fullscreen (F)" aria-label="Fullscreen"></button>
+ </div>
+</header>
+<button id="mapBox" title="Open city map (M)" aria-label="Open city map"><canvas id="mini" width="360" height="252"></canvas><span data-i="map">Map</span></button>
+<footer><div id="modes" class="dock">
+ <button id="roam" data-i="roam" title="Automatic street walk (4)">Free roam</button>
+ <button id="drone" data-i="drone" title="Cinematic flight (5)">Drone</button>
+ <button id="swing" data-i="swing" title="Slow down at windows (6)">Slow mo</button>
+ <i></i><button id="walk" data-i="walk">Walk</button><button id="fly" data-i="fly">Fly</button><button id="orbit" data-i="orbit">Orbit</button></div>
+ <div id="actions" class="dock"><button id="pauseCity" data-i="pause" title="Pause activity" aria-label="Pause activity"></button><button id="light" data-i="light" title="Interior lights" aria-label="Interior lights" aria-pressed="true"></button></div></footer>
+<div id="tourLabel" hidden><b></b><span id="sequence"></span><output id="rate"></output></div>
+<div id="hint" role="status"></div>
+<div id="stick"><b></b></div>
+</div>
+<dialog id="placesDialog"><div class="head"><h2>Explore the city</h2><button data-i="close" aria-label="Close"></button></div>
+ <input id="searchCity" type="search" placeholder="Search 50 interiors" aria-label="Find locations">
+ <div id="filterCity"><button aria-pressed="true">All</button><button>Street level</button><button>Upper floors</button></div><div id="results"></div>
+</dialog>
+<dialog id="mapDialog"><div class="head"><h2>City map</h2><button data-i="close" aria-label="Close"></button></div>
+ <canvas id="bigMap" width="980" height="700" aria-label="Click a location to visit"></canvas>
+ <div class="legend"><b>Street level</b><b>Upper floors</b><span id="placeTip">Pick a location</span></div>
+</dialog>
+<dialog id="toolsDialog"><div class="head"><h2>Scene controls</h2><button data-i="close" aria-label="Close"></button></div>
+ <label><span id="skyLabel">Night</span><input type="range" id="day" aria-label="Daylight" value="0" min="0" max="100"></label>
+ <label>Travel speed<select id="moveSpeed"><option value=".5">Slow</option><option value="1" selected>Normal</option><option value="2">Fast</option></select></label>
+ <label id="peel">Window view <select id="layers"><option value="0">Reconstructed</option><option value="2">Depth</option><option value="1">Camera regions</option></select></label>
+ <div id="roomState">
+ <label id="deviceLine"><span id="deviceLabel">Screen</span><select id="devicePower"><option value="on">On</option><option value="off">Off</option></select></label>
+ <label id="powerLine">Room lights<select id="statepower"><option value="on">On</option><option value="off">Off</option></select></label>
+</div>
+ <label>Resolution<select id="resolution"><option value="0">Automatic</option><option value=".55">Economy</option><option value="1">High</option></select></label>
+ <label><span>Performance display</span><input type="checkbox" id="stats"></label>
+ <p id="summary"></p>
+</dialog>
+<dialog id="guide"><div class="head"><h2>Explore at your pace</h2><button data-i="close" aria-label="Close"></button></div>
+ <p>Drag to look around. Use the scroll wheel to zoom or move. Tap the location name to jump to any room.</p>
+ <dl><dt>Move</dt><dd>W A S D · arrows</dd><dt>Rise / descend in flight</dt><dd>E / Q</dd><dt>Move faster</dt><dd>Shift</dd><dt>Walk / fly / orbit</dt><dd>1 / 2 / 3</dd><dt>Free roam / drone / slow mo</dt><dd>4 / 5 / 6</dd><dt>Previous / next</dt><dd>[ / ]</dd><dt>Map</dt><dd>M</dd><dt>Pause motion</dt><dd>Space</dd><dt>Hide controls</dt><dd>H</dd><dt>Fullscreen</dt><dd>F</dd></dl>
+ <p>On touchscreens use the left stick to travel and drag anywhere else to turn. In flight, aim up or down to climb or descend.</p>
+</dialog>
+<output id="perf" hidden></output>
+<script>window.addEventListener('error',e=>{if(e.message){let l=document.getElementById('loading');l.hidden=false;l.textContent='City could not start. '+e.message}})</script>
+<script src="vendor/three.min.js"></script><script src="catalog.js?v=31"></script>
+<script src="city/sizes.js"></script><script src="city/core.js?v=31"></script><script src="city/cost.js?v=31"></script><script src="city/displays.js?v=31"></script><script src="city/files.js?v=31"></script><script src="city/rgbd.js?v=31"></script>
+<script src="city/streets.js?v=31"></script><script src="city/life.js?v=31"></script><script src="city/motion.js?v=31"></script><script src="city/tours.js?v=31"></script><script src="city/explore.js?v=31"></script>
+</body></html>

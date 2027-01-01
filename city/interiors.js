@@ -277,16 +277,119 @@ function build(id){
    for(const x of [-3.18,2.94])for(const z of [-.32,.63,1.68])plant(x,z,1.19+rand());
    desk(-.32,.49,2.36);for(let j=-1;j<=1;j++)turn('vase',-.32+j*.52,.85,.5,.33,.61,cream);
    plaque('FLEUR',0,2.67,-2.59,2.61);break;
- case 6:case 46:
-   if(id===6)back('books',5,3.52,6);else {hearth();shelvingPair('books')}
+ case 6:{
+   // Oak & Ink. Freestanding turned lamps, individual bindings, a brass
+   // library ladder track and two continuous runs of full-height joinery.
+   const walnut=0x65341d, antique=0xae783f, patina=0x3c2119, leaf=0xe7bd72;
+   const leather=[0x294941,0x374c59,0x4d3028,0x492e2b,0x874428,0x542427,
+     0x835935,0x914534,0x22635c,0x203143,0xa57346,0xb99462,0x4c5040];
+   function folio(x,y,z,w,d,h,a,c){
+     local(x,z,a,()=>{
+       for(const t of [y,y+h-.006])box(0,t,0,w,.006,d,c);
+       box(0,y+.006,-.004,w-.014,h-.012,d-.018,0xd7bb8d);
+       box(0,y, d/2-.007,w,h,.014,c);
+       for(const q of [-1,1])box(q*w*.35,y+.005,d/2,.008,h-.01,.004,leaf)
+     })
+   }
+   function libraryBay(x){
+     local(x,0,0,()=>{
+       base(0,0,1.39,.51,.7);
+       board(0,.70,-.146,1.33,2.72,.056,0x261611);
+       for(let i=0;i<6;i++){
+         const y=.7+i*.45;
+         board(0,y,0,1.28,.043,.399,walnut);
+         box(0,y+.012,.201,1.27,.006,.004,antique);
+         let u=-.602;
+         const stack=rand()<.37;
+         if(stack){
+           for(let j=0;j<3+Math.floor(rand()*2);j++)
+             folio(-.432,y+.043+j*.059,.07,.303,.217,.059,.16*rand()-.08,pick(leather));
+           u=-.24
+         }
+         // Rare matching multi-volume editions among mixed bindings.
+         let remaining=0,color,height,breadth;
+         while(u<.54){
+           if(!remaining){
+             remaining=rand()<.3?2+Math.floor(rand()*5):1;
+             height=.221+rand()*.153;
+             breadth=.034+rand()*.055;
+             color=pick(leather)
+           }
+           if(u+breadth>.603)break;
+           const X=u+breadth/2,Y=y+.043,Z=.143+.053*rand(),b=breadth-.004;
+           const depth=.147+height*.253;
+           box(X,Y,Z-depth/2,b,height,depth,color);
+           box(X,Y+height-.002,Z-depth/2-.005,b-.009,.003,depth-.015,0xbfa480);
+           if(rand()<.82){
+             const title=pick([0x202427,patina,0x72322c,0x13393b]);
+             box(X,Y+height*.59,Z,b*.91,.064,.005,title);
+             for(const h of [.60,.76])box(X,Y+height*h,Z+.003,b*.78,.006,.004,leaf)
+           }
+           if(b>.076)box(X,Y+.037,Z,b-.001,.009,.006,antique);
+           remaining--;u+=breadth
+         }
+       }
+       for(const q of [-1,1]){
+         const u=q*.662;
+         board(u,.7,.009,.104,2.74,.416);
+         board(u,.7,.213,.115,2.74,.041,walnut);
+         for(const x of [-.022,.022])board(u+x,.83,.238,.012,2.38,.019,patina);
+         for(const y of [.717,3.268,3.348])board(u,y,.23,.122,.066,.067)
+       }
+       for(let j=0;j<3;j++)board(0,3.4+j*.06,0,1.421,.059,.49+j*.063,j===1?patina:wood);
+       // Brass gallery lamps attached to the cornice.
+       for(const u of [-.18,.18])box(u,3.439,.34,.019,.023,.223,antique);
+       box(0,3.395,.438,.544,.077,.088,antique);
+       lamp(0,3.383,.44,.481,.012,.075,0xffe2a1)
+     })
+   }
+   local(.13,-2.416,0,()=>{for(let n=-2;n<=2;n++)libraryBay(n*1.427)});
+   local(-3.64,.274,Math.PI/2,()=>{for(let n=-1;n<=1;n++)libraryBay(n*1.427)});
+   // Rolling ladder, with hooked hangers and small wheels on the floor.
+   box(.156,3.035,-2.039,7.02,.032,.032,antique);
+   for(const x of [-3.12,-1.98,-.53,.88,2.29,3.562])box(x,3.035,-2.116,.027,.032,.162,antique);
+   for(const x of [2.76,3.26]){
+     board(x,.062,-1.946,.057,3.06,.081,0x985d35);
+     box(x,3.071,-2.01,.046,.04,.174,antique);
+     put('dial',x,0,-1.899,.114,.114,.065,ink)
+   }
+   for(let j=0;j<9;j++)board(3.01,.226+j*.32,-1.946,.45,.049,.12,0x8e512e);
+   // An inlaid runner with alternating lozenges and short cotton tassels.
+   rug(-.12,.29,5.04,3.35);
+   for(const q of [-1,1]){
+     for(let i=-10;i<=10;i++){
+       const x=i*.211-.12,z=.29+q*1.405;
+       box(x,.023,z,.114,.005,.114,i%2?0xb38153:0x34453b,Math.PI/4);
+       box(x,.028,z,.052,.003,.052,cream,Math.PI/4)
+     }
+     for(let i=-34;i<=34;i++)box(-.12+q*2.548,.008,.29+i*.047,.084,.006,.024,0xc5a46e)
+   }
+   model('seat',-1.866,.53,1.04,.86,.024);
+   model('sofa',.43,-.758,.946,-.11,.024);
+   model('low',.42,.753,.46,Math.PI/2,.024);
+   for(let j=0;j<3;j++)folio(.056,.484+j*.048,.795,.338,.231,.048,.14-j*.125,leather[j+2]);
+   drink(.863,.79,.484);
+   // A green-glass desk lamp and brass switch pull on a turned table.
+   const x=2.267,z=-.468;
+   cyl(x,.024,z,.52,.047,patina);
+   cyl(x,.07,z,.124,.544,walnut);
+   for(const y of [.088,.48])turn('oval',x,y,z,.198,.161,walnut);
+   cyl(x,.61,z,.709,.064,walnut);cyl(x,.674,z,.702,.009,antique);
+   cyl(x,.683,z,.274,.036,antique);cyl(x,.719,z,.036,.309,antique);
+   box(x,1.017,z,.432,.025,.028,antique);
+   for(const q of [-1,1])cyl(x+.215*q,1.017,z,.024,.167,antique);
+   put('oval',x,1.091,z,.421,.203,.243,0x277063);
+   put('oval',x,1.081,z,.341,.062,.166,0xffe9bf,0,'lit');
+   cyl(x+.132,.958,z+.037,.007,.153,leaf);
+   turn('oval',x+.132,.944,z+.037,.021,.026,leaf);
+   plant(-2.52,-1.307,1.18);
+   plant(3.227,1.636,.926);
+   break}
+ case 46:
+   hearth();shelvingPair('books');
    side('books');rug(.35,.54,4.54,2.84);
    model('seat',-1.83,.32,1.14,.65,.024);
-   if(id===6){
-     model('sofa',1.11,-.73,1.03,-.13,.025);model('low',.64,.79,.48,1.57,.024);
-     for(let j=0;j<4;j++)box(.61,.504+j*.065,.77,.46,.065,.31,goods[j],j*.11);
-     for(let q of [-1,1])board(2.63+q*.29,0,-1.76,.06,3.08,.07);
-     for(let j=0;j<9;j++)board(2.63,.21+j*.332,-1.76,.554,.05,.123)
-   }else{desk(1.42,1.23,2.07);model('office',1.52,.29,1.16,0,.024)}
+   desk(1.42,1.23,2.07);model('office',1.52,.29,1.16,0,.024);
    plant(3.34,1.7);break;
  case 7:
    for(let j=0;j<6;j++)for(let y of [0,1.37])model('washer',-2.95+j*1.18,-2.04,1.37,0,y);
@@ -437,6 +540,32 @@ function build(id){
    for(let j=0;j<7;j++)board(.37,.85+.057*j,.46,2.6-j*.16,.057,.32);
    for(let j=0;j<4;j++)board(3.14+j*.128,0,-.59,.09,2.12+.2*j,.43);break;
  default:throw Error('Unknown room '+id)
+ }
+ // Folded fabric has one fixed location just behind the glass.
+ // Both openings see the same treatment, including the return edge.
+ if([12,14,42,43,46].includes(id)){
+   const fabric=({12:0xc3a17e,14:0x65545b,42:0x87432c,43:0xc6bda8,46:0x365248})[id];
+   for(const side of [0,1]){
+     const span=side?5.32:7.74;
+     local(side?3.91:0,side?0:2.69,side?-Math.PI/2:0,()=>{
+       box(0,3.84,0,span,.057,.056,brass);
+       for(const end of [-1,1]){
+         const n=Math.floor((.07+rand()*.11+(id===14&&!side?.17:0))*span/.088);
+         for(let j=0;j<n;j++){
+           const x=end*(span/2-.048-j*.088);
+           put('round',x,.064+rand()*.032,.024*Math.sin(j*.91),.142,3.76,.104,fabric)
+         }
+       }
+     })
+   }
+ }
+ if([13,15,18,19,21].includes(id)){
+   for(const side of [0,1])local(side?3.92:0,side?0:2.72,side?-Math.PI/2:0,()=>{
+     const w=side?5.46:7.86;
+     const n=Math.floor(6+rand()*18);
+     box(0,3.81,0,w,.125,.139,0x94887a);
+     for(let i=0;i<n;i++)box(0,3.74-i*.065,0,w,.029,.1,0xe7ded1)
+   })
  }
  if(displays[id]){
    const [type,x,y,z,w,a]=displays[id],h=w*9/16;

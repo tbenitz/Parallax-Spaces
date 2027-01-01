@@ -1,4 +1,4 @@
-// Decoded GPU payload for the site's RGBA8 images and R8 crowd volume.
+// Decoded GPU payload for RGBA8, R8 and block-compressed colour.
 // Include every allocated mip level, rounding odd sides down independently.
 function textureBytes(t){
  const img=t?.image;

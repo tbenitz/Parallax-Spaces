@@ -1,7 +1,19 @@
 // Run from project root. Reuse the exact mesh layout used by Compare.
-process.env.FIELD='1';
 const {scene,interiors}=require('./bake.cjs'),sharp=require('sharp'),fs=require('fs'),cp=require('child_process');
 const folder='art/fields/';
+// A row holds five independent RIFF/WebP frames. Only the selected
+// frame is decoded. Offsets are recovered from the standard RIFF lengths.
+async function pack(id){
+ for(let row=0;row<5;row++){
+   const images=await Promise.all(Array.from({length:5},async(_,col)=>{
+     const path='tmp/'+id+'-'+(row*5+col)+'.raw';
+     const data=await sharp(fs.readFileSync(path),{raw:{width:2048,height:1152,channels:4}})
+       .webp({quality:id===6?89:82,alphaQuality:100,effort:2}).toBuffer();
+     fs.unlinkSync(path);return data
+   }));
+   fs.writeFileSync(folder+id+'-'+row+'.pack',Buffer.concat(images))
+ }
+}
 async function build(id){
  if(process.argv[2]==='--atlas')return thumbnail(id);
  const {items,finishes,wall,wood,wallMap,floorMap}=interiors.build(id);
@@ -17,6 +29,7 @@ async function build(id){
  const path='tmp/'+id;
  fs.writeFileSync(path+'.rgb',Buffer.concat(images));
  cp.execFileSync('tmp/field',[String(id),String(wallMap)]);
+ await pack(id);
  const data=fs.readFileSync(path+'.rgba');
  const image=sharp(data,{raw:{width:1280,height:720,channels:4}});
  await image.clone().webp({quality:93,alphaQuality:100}).toFile(folder+id+'.webp');
@@ -49,6 +62,7 @@ async function thumbnail(id){
  return {left:id%10*240,top:Math.floor(id/10)*60,input:await sharp(small,{raw:{width:240,height:60,channels:4}}).png().toBuffer()}
 }
 (async()=>{
+ fs.mkdirSync("tmp",{recursive:true});
  fs.mkdirSync(folder,{recursive:true});
  const tiles=[];
  for(let id=+(process.argv[3]||0);id<(Number(process.argv[2])||50);id++){tiles.push(await build(id));console.log(id)}

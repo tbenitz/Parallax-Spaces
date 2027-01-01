@@ -1,4 +1,9 @@
 'use strict';
+const TAU=Math.PI*2,{sin,cos}=Math;
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const frac=x=>x-Math.floor(x);
+const rand=i=>frac(sin(32.48*i+2.38)*13758.319);
+const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 const T=THREE,V3=T.Vector3,elem=id=>document.getElementById(id);
 const world=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.075,510),view=elem('city');
 const renderer=new T.WebGLRenderer({canvas:view,alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -70,11 +75,6 @@ function load(k){
 }
 async function add(g,o,id){
  const {x,y,z,w,h,d,k,c,a}=o;
- if(['round','box','print'].includes(k)){
-   const key=k==='print'?k+id:c;
-   if(!used.has(key))used.set(key,k==='print'?new T.MeshBasicMaterial({map:picture('art/'+id+'.webp')}):new T.MeshLambertMaterial({color:c}));
-   mesh(g,k==='round'?disc:cube,used.get(key),x,y+h/2,z,w,h,d,a);return
- }
  for(const {geo,mat} of await load(k)){
    let m=mat;
    if(c!==0xffffff){
@@ -92,41 +92,42 @@ return {load,add,place}
 world.add(new T.HemisphereLight(0xffe9cf,0x99859f,1.69));
 const sun2=new T.DirectionalLight(0xffca91,1.61);sun2.position.set(4,9,4);world.add(sun2);
 const skyDome=new T.Mesh(new T.SphereGeometry(410,32,20),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{sky:{value:picture('city/dusk.jpg',false)}},
+ side:T.BackSide,depthWrite:false,uniforms:{skyDay:{value:0},sky:{value:picture('city/dusk.jpg',false)}},
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform sampler2D sky;varying vec3 dir;void main(){
+ fragmentShader:`uniform sampler2D sky;uniform float skyDay;varying vec3 dir;void main(){
  vec3 d=normalize(dir);vec2 uv=vec2(.5+atan(d.z,d.x)/6.283,.5+asin(d.y)/3.14159);
  vec3 c=texture2D(sky,uv).rgb;
  float t=smoothstep(.0,.38,abs(d.y));
  c=mix(vec3(1.,.58,.36),vec3(.05,.115,.32),sqrt(t))*.58+c*vec3(.73,.67,.84);
- gl_FragColor=vec4(c,1.);}`}));
+ vec3 noon=mix(vec3(.78,.85,.91),vec3(.27,.55,.81),sqrt(t));
+ gl_FragColor=vec4(mix(c,noon+.09*(texture2D(sky,uv).rgb-.42),skyDay),1.);}`}));
 skyDome.renderOrder=12;world.add(skyDome);
-const places=[],cityBlocks=[],walls=[],settings={people:true,lights:true,playing:true,detail:'auto',parallax:1,act:'mix',speed:1};
-let focusId=0,clock2=0,tick=0,dirty=true;
+const places=[],cityBlocks=[],walls=[],settings={lights:true,playing:true,day:0,layers:0,speed:1};
+let focusId=6,clock2=0,tick=0,dirty=true;
 function redraw(){dirty=true}
 const transformPoint=(o,x,y,z)=>new V3(o.x+Math.cos(o.a)*x+Math.sin(o.a)*z,y,o.z-Math.sin(o.a)*x+Math.cos(o.a)*z);
-function addPlace(id,x,z,a){
- const g=group(world,x,.14,z,a);
- places[id]={id,x,z,a,s:SPACES[id],g,out:id>49,items:id>49?layout(id):null,distance:Infinity}
-}
-// Stable catalog IDs distributed by subject and color similarity.
-const storefrontOrder=[0,2,10,12,39,29,7,21,44,48,3,9,19,23,34,1,32,22,37,20,36,18,49,43,40,14,31,45,6,13,41,26,33,42,47,28,27,46,38,17,16,30,5,15,11,25,24,8,4,35];
-let shopIndex=0,parkIndex=50;
-for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++){
- const x=i*40,z=j*40,h=(i+3)+7*(j+2);
- cityBlocks.push({x,z,h})
-}
-// Guarantee 15 shop blocks, with room 1 at the centre.
+// First six blocks have four shops each. Seven have two shops each.
+// The final three have a full upper storey for homes, studios and offices.
+const storefrontOrder=[
+ 6,2,10,0, 39,29,7,8, 44,48,3,9, 45,23,34,1, 32,5,37,20, 36,16,49,24,
+ 40,4, 31,38, 11,28, 41,26, 33,47, 27,25, 30,35,
+ 12,14,13,15, 19,22,18,21, 42,17,46,43
+];
+for(let j=-2;j<=2;j++)for(let i=-3;i<=3;i++)cityBlocks.push({x:i*40,z:j*40,h:i+3+7*(j+2)});
 cityBlocks.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
-const district=cityBlocks.filter(b=>b.h%2===1).slice(0,15);
-for(let b of cityBlocks){
- const n=district.indexOf(b);b.built=n>=0;
- if(!b.built){addPlace(parkIndex++,b.x,b.z,0);continue}
+const district=cityBlocks.filter(b=>b.h%2===1).slice(0,16);
+let shopIndex=0;
+for(const b of cityBlocks){
+ const n=district.indexOf(b);
+ b.built=n>=0;
+ if(!b.built)continue;
+ b.sparse=n>=6&&n<13;
+ b.base=n<13 ? .14 : .14+3.5*(n-10);
  walls.push([b.x,b.z,10.29,10.29]);
  for(let j=0;j<4;j++){
-   if(n>=10&&j%2)continue;
-   const a=j*Math.PI/2,u=transformPoint({x:b.x,z:b.z,a},6,0,7.2);
-   addPlace(storefrontOrder[shopIndex++],u.x,u.z,a)
+   if(b.sparse&&j%2)continue;
+   const a=j*Math.PI/2,u=transformPoint({...b,a},6,b.base,7.2);
+   const id=storefrontOrder[shopIndex++],{x,y,z}=u;
+   places[id]={id,x,y,z,a,s:SPACES[id],g:group(world,x,y,z,a),distance:Infinity}
  }
 }
-
